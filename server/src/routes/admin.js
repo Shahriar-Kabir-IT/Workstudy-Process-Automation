@@ -105,8 +105,15 @@ r.get('/audit', requireAction('systemAdmin'), async (req, res, next) => {
     }
     const w = where.length ? 'WHERE ' + where.join(' AND ') : ''
     const totalRow = await query(`SELECT count(*)::int AS n FROM audit_log ${w}`, params)
+    // resolve the entity UUID to a friendly name: style no/item, or the target user's name
     const { rows } = await query(
-      `SELECT id, actor, action, entity, entity_id, ip, at FROM audit_log ${w} ORDER BY at DESC, id DESC LIMIT 5000`, params)
+      `SELECT a.id, a.actor, a.action, a.entity, a.entity_id, a.ip, a.at,
+              s.style_no, s.item,
+              u.name AS target_user, u.username AS target_username
+         FROM audit_log a
+         LEFT JOIN styles s ON a.entity = 'style'     AND s.id::text = a.entity_id
+         LEFT JOIN users  u ON a.action LIKE 'user.%' AND u.id::text = a.entity_id
+         ${w} ORDER BY a.at DESC, a.id DESC LIMIT 5000`, params)
     res.json({ total: totalRow.rows[0].n, events: rows })
   } catch (e) { next(e) }
 })

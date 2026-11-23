@@ -19,11 +19,12 @@ const AUDIT_EVENT = { login: 'Sign-in', logout: 'Sign-out', 'user.create': 'User
 const PATCH_LABEL = { obApprove: 'OB approved', obReject: 'OB rejected', obPrepare: 'OB edited', layoutVerify: 'Layout verified', changeDecide: 'Change decided', changeRequest: 'Change requested', sampleDecide: 'Sample decided', sampleManage: 'Sample photos updated', edit: 'Style edited' }
 const auditLabel = (action) => AUDIT_EVENT[action] || (action?.startsWith('style.patch:') ? (PATCH_LABEL[action.split(':')[1]] || 'Style edited') : action)
 const auditCat = (ev) => (ev.action === 'login' || ev.action === 'logout') ? 'AUTH' : (ev.action?.startsWith('user.') ? 'USER' : (ev.entity === 'style' ? 'STYLE' : (ev.entity || 'SYSTEM').toUpperCase()))
+const shortId = (id) => id ? String(id).slice(0, 8) : '—'
 const auditDetails = (ev) => {
   if (ev.action === 'login') return `${ev.actor || 'User'} signed in`
   if (ev.action === 'logout') return `${ev.actor || 'User'} signed out`
-  if (ev.action?.startsWith('user.')) return `${auditLabel(ev.action)} · user #${ev.entity_id ?? '—'}`
-  if (ev.entity === 'style') return `${auditLabel(ev.action)} · style ${ev.entity_id ?? '—'}`
+  if (ev.action?.startsWith('user.')) { const who = ev.target_user || ev.target_username; return `${auditLabel(ev.action)} · ${who || 'user ' + shortId(ev.entity_id)}` }
+  if (ev.entity === 'style') { const nm = ev.style_no ? (ev.style_no + (ev.item ? ' — ' + ev.item : '')) : 'style ' + shortId(ev.entity_id); return `${auditLabel(ev.action)} · ${nm}` }
   return `${ev.entity || ''} ${ev.entity_id || ''}`.trim() || '—'
 }
 const relTime = (iso) => {
