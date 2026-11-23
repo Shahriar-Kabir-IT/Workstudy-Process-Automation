@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { query } from '../db.js'
 import { signToken, authRequired } from '../auth.js'
 import { ROLE_META } from '../rbac.js'
+import { logAudit, clientIp } from '../audit.js'
 
 const r = Router()
 
@@ -28,7 +29,7 @@ r.post('/login', async (req, res, next) => {
     const ok = u ? await bcrypt.compare(password, u.password_hash) : await bcrypt.compare(password, '$2a$12$0000000000000000000000000000000000000000000000000000')
     if (!u || !ok) return res.status(401).json({ error: 'invalid username or password' })
     if (u.active === false) return res.status(403).json({ error: 'this account is disabled' })
-    await query('INSERT INTO audit_log(actor, action, entity, entity_id) VALUES ($1,$2,$3,$4)', [u.username, 'login', 'user', u.id])
+    await logAudit(u.username, 'login', 'user', u.id, clientIp(req))
     res.json({ token: signToken(u), user: publicUser(u) })
   } catch (e) { next(e) }
 })

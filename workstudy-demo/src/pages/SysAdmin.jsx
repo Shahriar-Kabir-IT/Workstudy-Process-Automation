@@ -14,6 +14,30 @@ const fmtUptime = (s) => {
 const barColor = (pct) => (pct >= 85 ? '#ef4444' : pct >= 70 ? '#f59e0b' : '#3b82f6')
 const roleTone = (role) => ({ ADMIN: 'red', SYSADMIN: 'violet', WSE: 'blue', ASST_MGR_CENTRAL: 'violet', SR_MGR: 'green' }[role] || 'gray')
 
+/* ---------- audit-trail formatting ---------- */
+const AUDIT_EVENT = { login: 'Sign-in', logout: 'Sign-out', 'user.create': 'User created', 'user.update': 'User updated', 'user.delete': 'User deleted', 'style.create': 'Style created' }
+const PATCH_LABEL = { obApprove: 'OB approved', obReject: 'OB rejected', obPrepare: 'OB edited', layoutVerify: 'Layout verified', changeDecide: 'Change decided', changeRequest: 'Change requested', sampleDecide: 'Sample decided', sampleManage: 'Sample photos updated', edit: 'Style edited' }
+const auditLabel = (action) => AUDIT_EVENT[action] || (action?.startsWith('style.patch:') ? (PATCH_LABEL[action.split(':')[1]] || 'Style edited') : action)
+const auditCat = (ev) => (ev.action === 'login' || ev.action === 'logout') ? 'AUTH' : (ev.action?.startsWith('user.') ? 'USER' : (ev.entity === 'style' ? 'STYLE' : (ev.entity || 'SYSTEM').toUpperCase()))
+const auditDetails = (ev) => {
+  if (ev.action === 'login') return `${ev.actor || 'User'} signed in`
+  if (ev.action === 'logout') return `${ev.actor || 'User'} signed out`
+  if (ev.action?.startsWith('user.')) return `${auditLabel(ev.action)} · user #${ev.entity_id ?? '—'}`
+  if (ev.entity === 'style') return `${auditLabel(ev.action)} · style ${ev.entity_id ?? '—'}`
+  return `${ev.entity || ''} ${ev.entity_id || ''}`.trim() || '—'
+}
+const relTime = (iso) => {
+  const t = new Date(iso).getTime(); if (!isFinite(t)) return '—'
+  const s = Math.floor((Date.now() - t) / 1000)
+  if (s < 45) return 'just now'
+  const m = Math.floor(s / 60); if (m < 60) return `${m}m ago`
+  const h = Math.floor(m / 60); if (h < 24) return `${h}h ago`
+  const d = Math.floor(h / 24); if (d < 30) return `${d}d ago`
+  return new Date(iso).toLocaleDateString()
+}
+const isoDay = (d) => { const z = new Date(d); z.setMinutes(z.getMinutes() - z.getTimezoneOffset()); return z.toISOString().slice(0, 10) }
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
 function Bar({ pct }) {
   return (
     <div style={{ height: 8, borderRadius: 6, background: '#eef2f7', overflow: 'hidden', marginTop: 6 }}>
@@ -234,6 +258,89 @@ function UserManagement() {
 }
 
 /* ---------- Layout ---------- */
+const AUDIT_TYPES = [['all', 'All events'], ['auth', 'Sign-ins'], ['user', 'User management'], ['style', 'Plan / OB changes']]
+
+function AuditTrail() {
+  const [from, setFrom] = useState(isoDay(Date.now() - 29 * 864e5))
+  const [to, setTo] = useState(isoDay(Date.now()))
+  const [type, setType] = useState('all')
+  const [data, setData] = useState({ total: 0, events: [] })
+  const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    let live = true
+    setLoading(true); setErr('')
+    api.admin.audit({ from, to, type }).then(d => { if (live) setData(d) }).catch(e => { if (live) setErr(e.message) }).finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
+  }, [from, to, type])
+
+  const preview = data.events.slice(0, 80)
+  const typeLabel = AUDIT_TYPES.find(t => t[0] === type)?.[1] || 'All events'
+
+  const printReport = () => {
+    const w = window.open('', '_blank'); if (!w) return
+    const when = (ev) => new Date(ev.at).toLocaleString()
+    const body = data.events.map(ev => `<tr>
+      <td>${esc(when(ev))}</td><td><b>${esc(ev.actor || '—')}</b></td><td>${esc(auditCat(ev))}</td>
+      <td>${esc(auditLabel(ev.action))}</td><td>${esc(auditDetails(ev))}</td><td class="ip">${esc(ev.ip || '—')}</td></tr>`).join('')
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Audit Trail ${esc(from)} to ${esc(to)}</title>
+      <style>@page{margin:12mm}body{font:12px Arial,Helvetica,sans-serif;color:#14303f}
+      h1{font-size:18px;margin:0}.sub{color:#475569;font-size:12px;margin:2px 0 14px}
+      table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left;vertical-align:top}
+      th{background:#f1f5f9;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+      td.ip{font-family:monospace;color:#475569}tr{page-break-inside:avoid}</style></head>
+      <body><h1>Work Study — Audit Trail</h1>
+      <div class="sub">${esc(from)} to ${esc(to)} · ${esc(typeLabel)} · ${data.total} event${data.total === 1 ? '' : 's'} · generated ${new Date().toLocaleString()}</div>
+      <table><thead><tr><th>When</th><th>Actor</th><th>Type</th><th>Event</th><th>Details</th><th>IP</th></tr></thead><tbody>${body}</tbody></table></body></html>`)
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
+  }
+
+  return (
+    <>
+      <div className="page-head"><div><h1>Audit Trail</h1><div className="sub">Sign-ins, user management, plan &amp; OB changes</div></div></div>
+
+      <div className="card card-pad" style={{ marginBottom: 16 }}>
+        <div className="flex wrap" style={{ gap: 18, alignItems: 'flex-end' }}>
+          <div className="field"><label>From</label><input className="inp" type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} /></div>
+          <div className="field"><label>To</label><input className="inp" type="date" value={to} min={from} onChange={e => setTo(e.target.value)} /></div>
+          <div className="field" style={{ minWidth: 220 }}><label>Event type</label>
+            <select className="inp" value={type} onChange={e => setType(e.target.value)}>
+              {AUDIT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+          <div style={{ flex: 1 }} />
+          <button className="btn primary" onClick={printReport} disabled={loading || !data.events.length}>⬇ Download PDF report</button>
+        </div>
+        <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>
+          {loading ? 'Loading…' : err ? <span style={{ color: '#dc2626' }}>{err}</span> : <><b>{data.total}</b> event{data.total === 1 ? '' : 's'} in this range. The PDF contains the full detail; the table below previews the latest {Math.min(80, data.events.length)}.</>}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="table-wrap" style={{ border: 'none', borderRadius: 0 }}>
+          <table>
+            <thead><tr><th style={{ width: 110 }}>When</th><th>Actor</th><th style={{ width: 90 }}>Type</th><th style={{ width: 150 }}>Event</th><th>Details</th><th style={{ width: 130 }}>IP</th></tr></thead>
+            <tbody>
+              {!loading && !preview.length ? <tr><td colSpan={6}><div className="center muted" style={{ padding: '30px 0' }}>No events in this range.</div></td></tr> : null}
+              {preview.map(ev => (
+                <tr key={ev.id}>
+                  <td className="muted">{relTime(ev.at)}</td>
+                  <td><b>{ev.actor || '—'}</b></td>
+                  <td><Badge tone="gray">{auditCat(ev)}</Badge></td>
+                  <td><b>{auditLabel(ev.action)}</b></td>
+                  <td>{auditDetails(ev)}</td>
+                  <td className="mono muted" style={{ fontSize: 12 }}>{ev.ip || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
+  )
+}
+
 export default function SysAdminLayout() {
   const { section } = useParams()
   const nav = useNavigate()
@@ -252,6 +359,7 @@ export default function SysAdminLayout() {
         <nav className="sa-nav-list">
           <NavItem id="system" icon="⚙️" label="System Admin" />
           <NavItem id="users" icon="👥" label="User Management" />
+          <NavItem id="audit" icon="📜" label="Audit Trail" />
         </nav>
         <div className="sa-side-foot">
           <div style={{ fontSize: 13, fontWeight: 600 }}>{user.name}</div>
@@ -260,7 +368,7 @@ export default function SysAdminLayout() {
         </div>
       </aside>
       <main className="sa-main"><div className="content" style={{ maxWidth: 1100 }}>
-        {active === 'users' ? <UserManagement /> : <SystemHealth />}
+        {active === 'users' ? <UserManagement /> : active === 'audit' ? <AuditTrail /> : <SystemHealth />}
       </div></main>
     </div>
   )

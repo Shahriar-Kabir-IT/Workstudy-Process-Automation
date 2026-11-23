@@ -2,12 +2,12 @@ import { Router } from 'express'
 import { query } from '../db.js'
 import { authRequired, requireAction } from '../auth.js'
 import { can } from '../rbac.js'
+import { logAudit, clientIp } from '../audit.js'
 
 const r = Router()
 r.use(authRequired)
 
-const audit = (actor, action, id) =>
-  query('INSERT INTO audit_log(actor, action, entity, entity_id) VALUES ($1,$2,$3,$4)', [actor, action, 'style', String(id)]).catch(() => {})
+const audit = (req, action, id) => logAudit(req.user?.name, action, 'style', id, clientIp(req))
 
 // a style is visible if the user is cross-factory or it belongs to their factory
 const visibleTo = (u, factoryCode) => u.crossFactory || u.factory === factoryCode
@@ -59,7 +59,7 @@ r.post('/', requireAction('orderCreate'), async (req, res, next) => {
         doc.step, doc.status, doc.sampleApproved, doc.obApproved, doc.obVersion, doc.layoutVerified,
         req.user.name, req.user.name, doc],
     )
-    audit(req.user.name, 'style.create', id)
+    audit(req, 'style.create', id)
     res.status(201).json(doc)
   } catch (e) { next(e) }
 })
@@ -103,7 +103,7 @@ r.patch('/:id', async (req, res, next) => {
     if ('approvedBy' in patch) col('approved_by', patch.approvedBy)
 
     const upd = await query(`UPDATE styles SET ${sets.join(', ')} WHERE id = $1 RETURNING doc`, params)
-    audit(req.user.name, `style.patch:${need || 'edit'}`, req.params.id)
+    audit(req, `style.patch:${need || 'edit'}`, req.params.id)
     res.json(upd.rows[0].doc)
   } catch (e) { next(e) }
 })

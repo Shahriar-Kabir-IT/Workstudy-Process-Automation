@@ -64,6 +64,7 @@ export const api = {
 
   admin: {
     system: () => get('/api/admin/system'),
+    audit: (params) => get('/api/admin/audit', params),
     meta: () => get('/api/admin/meta'),
     users: () => get('/api/admin/users'),
     createUser: (u) => request('POST', '/api/admin/users', { body: u }),

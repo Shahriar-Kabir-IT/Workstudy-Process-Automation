@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs'
 import { query } from '../db.js'
 import { authRequired, requireAction } from '../auth.js'
 import { ROLES, ROLE_META } from '../rbac.js'
+import { logAudit, clientIp } from '../audit.js'
 
 const r = Router()
 r.use(authRequired)
@@ -90,6 +91,26 @@ r.get('/system', requireAction('systemAdmin'), async (_req, res, next) => {
   } catch (e) { next(e) }
 })
 
+// GET /api/admin/audit?from=&to=&type= — audit trail (sign-ins, user & plan/OB changes)
+r.get('/audit', requireAction('systemAdmin'), async (req, res, next) => {
+  try {
+    const { from, to, type } = req.query
+    const where = [], params = []
+    if (from) { params.push(from); where.push(`at >= $${params.length}::date`) }
+    if (to) { params.push(to); where.push(`at < ($${params.length}::date + interval '1 day')`) }
+    if (type && type !== 'all') {
+      if (type === 'auth') where.push(`action IN ('login','logout')`)
+      else if (type === 'user') where.push(`action LIKE 'user.%'`)
+      else if (type === 'style') where.push(`entity = 'style'`)
+    }
+    const w = where.length ? 'WHERE ' + where.join(' AND ') : ''
+    const totalRow = await query(`SELECT count(*)::int AS n FROM audit_log ${w}`, params)
+    const { rows } = await query(
+      `SELECT id, actor, action, entity, entity_id, ip, at FROM audit_log ${w} ORDER BY at DESC, id DESC LIMIT 5000`, params)
+    res.json({ total: totalRow.rows[0].n, events: rows })
+  } catch (e) { next(e) }
+})
+
 // GET /api/admin/meta — roles + factories for the user forms
 r.get('/meta', requireAction('userManage'), async (_req, res, next) => {
   try {
@@ -125,7 +146,7 @@ r.post('/users', requireAction('userManage'), async (req, res, next) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
       [String(b.username).trim(), b.name || b.username, hash, b.role, b.factory || null,
         !!b.crossFactory, b.lines || null, b.email || null, b.active !== false])
-    await query('INSERT INTO audit_log(actor, action, entity, entity_id) VALUES ($1,$2,$3,$4)', [req.user.name, 'user.create', 'user', rows[0].id])
+    await logAudit(req.user.name, 'user.create', 'user', rows[0].id, clientIp(req))
     res.status(201).json(publicUser(rows[0]))
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'username already exists' })
@@ -153,7 +174,7 @@ r.put('/users/:id', requireAction('userManage'), async (req, res, next) => {
     params.push(req.params.id)
     const { rows } = await query(`UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`, params)
     if (!rows[0]) return res.status(404).json({ error: 'user not found' })
-    await query('INSERT INTO audit_log(actor, action, entity, entity_id) VALUES ($1,$2,$3,$4)', [req.user.name, 'user.update', 'user', req.params.id])
+    await logAudit(req.user.name, 'user.update', 'user', req.params.id, clientIp(req))
     res.json(publicUser(rows[0]))
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: 'username already exists' })
@@ -167,7 +188,7 @@ r.delete('/users/:id', requireAction('userManage'), async (req, res, next) => {
     if (req.params.id === req.user.id) return res.status(400).json({ error: 'you cannot delete your own account' })
     const { rowCount } = await query('DELETE FROM users WHERE id = $1', [req.params.id])
     if (!rowCount) return res.status(404).json({ error: 'user not found' })
-    await query('INSERT INTO audit_log(actor, action, entity, entity_id) VALUES ($1,$2,$3,$4)', [req.user.name, 'user.delete', 'user', req.params.id])
+    await logAudit(req.user.name, 'user.delete', 'user', req.params.id, clientIp(req))
     res.status(204).end()
   } catch (e) { next(e) }
 })
