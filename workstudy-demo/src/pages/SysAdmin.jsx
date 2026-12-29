@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { api } from '../api.js'
 import { Badge, Note } from '../components/ui.jsx'
+import { ChangePasswordModal } from './ChangePassword.jsx'
 import logo from '../assets/logo.png'
 
 /* ---------- helpers ---------- */
@@ -12,7 +13,7 @@ const fmtUptime = (s) => {
   if (d) return `${d}d ${h}h`; if (h) return `${h}h ${m}m`; if (m) return `${m}m ${sec}s`; return `${sec}s`
 }
 const barColor = (pct) => (pct >= 85 ? '#ef4444' : pct >= 70 ? '#f59e0b' : '#3b82f6')
-const roleTone = (role) => ({ ADMIN: 'red', SYSADMIN: 'violet', WSE: 'blue', ASST_MGR_CENTRAL: 'violet', SR_MGR: 'green' }[role] || 'gray')
+const roleTone = (role) => ({ ADMIN: 'red', SYSADMIN: 'violet', WSE: 'blue', SR_WSE: 'cyan', ASST_MGR_CENTRAL: 'violet', SR_MGR: 'green' }[role] || 'gray')
 
 /* ---------- audit-trail formatting ---------- */
 const AUDIT_EVENT = { login: 'Sign-in', logout: 'Sign-out', 'user.create': 'User created', 'user.update': 'User updated', 'user.delete': 'User deleted', 'style.create': 'Style created' }
@@ -347,6 +348,7 @@ export default function SysAdminLayout() {
   const nav = useNavigate()
   const { user, logout } = useStore()
   const active = section || 'system'
+  const [pwOpen, setPwOpen] = useState(false)
   const NavItem = ({ id, icon, label }) => (
     <button className={`sa-nav ${active === id ? 'on' : ''}`} onClick={() => nav(`/sysadmin/${id}`)}>{icon} {label}</button>
   )
@@ -365,9 +367,11 @@ export default function SysAdminLayout() {
         <div className="sa-side-foot">
           <div style={{ fontSize: 13, fontWeight: 600 }}>{user.name}</div>
           <div style={{ fontSize: 11.5, opacity: .7 }}>{user.roleLabel}</div>
-          <button className="btn sm" style={{ marginTop: 10, width: '100%' }} onClick={() => { logout(); nav('/login') }}>Logout</button>
+          <button className="btn sm" style={{ marginTop: 10, width: '100%' }} onClick={() => setPwOpen(true)}>🔑 Change Password</button>
+          <button className="btn sm" style={{ marginTop: 8, width: '100%' }} onClick={() => { logout(); nav('/login') }}>Logout</button>
         </div>
       </aside>
+      {pwOpen ? <ChangePasswordModal onClose={() => setPwOpen(false)} /> : null}
       <main className="sa-main"><div className="content" style={{ maxWidth: 1100 }}>
         {active === 'users' ? <UserManagement /> : active === 'audit' ? <AuditTrail /> : <SystemHealth />}
       </div></main>

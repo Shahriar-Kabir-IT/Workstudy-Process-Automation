@@ -53,7 +53,7 @@ export function MachineLayoutView({ style, maxHeight = 480 }) {
           </div>
           <div>{grid(half + 1, N, 2)}</div>
         </div>) })()
-    : <div style={{ maxWidth: 300, margin: '0 auto' }}>{grid(1, N, 1)}</div>
+    : <div style={{ maxWidth: 420, margin: '0 auto' }}>{grid(1, N, 2)}</div>   // I-shape = two rows of machines
 
   return (
     <div>

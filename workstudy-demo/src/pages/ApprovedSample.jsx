@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { ProgressRail } from '../components/Shell.jsx'
@@ -7,10 +7,11 @@ import { can } from '../data/seed.js'
 
 export default function ApprovedSample({ style }) {
   const nav = useNavigate()
-  const { user, photos, addPhotos, removePhoto, updateStyle } = useStore()
+  const { user, photos, ensurePhotos, addPhotos, removePhoto, updateStyle } = useStore()
   const fileRef = useRef(null)
   const [err, setErr] = useState('')
   const [lightbox, setLightbox] = useState(null)
+  useEffect(() => { ensurePhotos(style.id) }, [style.id, ensurePhotos])
   const list = photos[style.id] || []
   const canManage = can('sampleManage', user.role)   // upload photos (WSE)
 

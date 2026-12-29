@@ -12,14 +12,20 @@ const audit = (req, action, id) => logAudit(req.user?.name, action, 'style', id,
 // a style is visible if the user is cross-factory or it belongs to their factory
 const visibleTo = (u, factoryCode) => u.crossFactory || u.factory === factoryCode
 
-// GET /api/styles  — list styles the user may see
+// GET /api/styles  — list styles the user may see.
+// Strip the (base64) `photos` array from the list payload — it can be several MB
+// per style and is only needed on the sample/detail view, which loads it on demand
+// via GET /api/styles/:id. We return a lightweight `photoCount` instead.
 r.get('/', async (req, res, next) => {
   try {
+    const sel = `SELECT (doc - 'photos') AS doc,
+      CASE WHEN jsonb_typeof(doc->'photos') = 'array' THEN jsonb_array_length(doc->'photos') ELSE 0 END AS photo_count
+      FROM styles`
     const sql = req.user.crossFactory
-      ? 'SELECT doc FROM styles ORDER BY updated_at DESC'
-      : 'SELECT doc FROM styles WHERE factory_code = $1 ORDER BY updated_at DESC'
+      ? `${sel} ORDER BY updated_at DESC`
+      : `${sel} WHERE factory_code = $1 ORDER BY updated_at DESC`
     const { rows } = await query(sql, req.user.crossFactory ? [] : [req.user.factory])
-    res.json(rows.map(x => x.doc))
+    res.json(rows.map(x => ({ ...x.doc, photoCount: x.photo_count })))
   } catch (e) { next(e) }
 })
 

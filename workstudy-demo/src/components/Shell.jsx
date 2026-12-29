@@ -1,23 +1,27 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { STEPS, getFactory } from '../data/seed.js'
+import { ChangePasswordModal } from '../pages/ChangePassword.jsx'
 import logo from '../assets/logo.png'
 
 export function Topbar({ crumbs }) {
   const { user, logout } = useStore()
   const nav = useNavigate()
   const fac = getFactory(user.factory)
+  const [pwOpen, setPwOpen] = useState(false)
   return (
     <div className="topbar">
       <div className="crumbs">{crumbs}</div>
       <div className="spacer" />
       <span className="fac-pill">🏭 {user.crossFactory ? 'All Factories' : (fac ? `${fac.code} · ${fac.name}` : (user.factory || '—'))}</span>
-      <div className="user-chip">
+      <div className="user-chip" title="Change password" style={{ cursor: 'pointer' }} onClick={() => setPwOpen(true)}>
         <div className="av" style={{ background: user.color }}>{user.initials}</div>
         <div className="meta"><b>{user.name}</b><span>{user.roleLabel}</span></div>
       </div>
+      <button className="logout no-print" onClick={() => setPwOpen(true)} title="Change your password" style={{ marginRight: 8 }}>🔑 Password</button>
       <button className="logout no-print" onClick={() => { logout(); nav('/login') }}>Logout</button>
+      {pwOpen ? <ChangePasswordModal onClose={() => setPwOpen(false)} /> : null}
     </div>
   )
 }

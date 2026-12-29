@@ -17,7 +17,7 @@ const PORT = Number(process.env.API_PORT || 4000)
 app.set('trust proxy', true)   // real client IP via X-Forwarded-For (behind static-serve proxy)
 app.use(helmet())
 app.use(compression())
-app.use(express.json({ limit: '2mb' }))
+app.use(express.json({ limit: '50mb' }))   // sample photos are stored as base64 inside the style doc; allow several
 // CORS_ORIGIN: unset or "*" → reflect any origin; otherwise a comma-separated whitelist.
 const corsOrigin = !process.env.CORS_ORIGIN || process.env.CORS_ORIGIN === '*'
   ? true

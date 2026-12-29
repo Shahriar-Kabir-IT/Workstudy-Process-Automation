@@ -40,8 +40,9 @@ export default function OBApproval({ style }) {
           <KV k="OB Prepared By" v={style.preparedBy || '—'} />
           <KV k="Version" v={<Badge tone={style.obApproved ? 'green' : 'amber'}>v{style.obVersion || 1}{style.obApproved ? ' · Approved' : ' · Draft'}</Badge>} />
           <KV k="Status" v={style.obApproved ? <Badge tone="green">Approved ✓</Badge> : <Badge tone="amber">Awaiting approval</Badge>} />
+          <KV k="Submitted" v={style.obSubmittedAt ? new Date(style.obSubmittedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : <span className="muted">—</span>} />
           <KV k="Approved By" v={style.approvedBy || '—'} />
-          {ob ? <KV k="Total SMV" v={`${ob.totalSMV} min`} /> : null}
+          {ob ? <KV k="Total SMV" v={`${Number(ob.totalSMV).toFixed(2)} min`} /> : null}
           {ob && allowance > 0 ? <KV k={`Total SMV +${allowance}%`} v={<b>{allowedTotal} min</b>} /> : null}
           <div style={{ marginTop: 16 }}>
             {canApprove ? (
@@ -104,8 +105,8 @@ export default function OBApproval({ style }) {
         <div className="card mt">
           <div className="card-head"><h3>Operation Breakdown — v{style.obVersion || 1}</h3><span className="hint">review before approving · read-only</span></div>
           <div className="grid cols-4" style={{ padding: '14px 20px' }}>
-            <Stat label="Total SMV" value={ob.totalSMV} unit="min" accent="#2563eb" />
-            <Stat label="Pitch Time" value={ob.pitchTime} unit="min" />
+            <Stat label="Total SMV" value={Number(ob.totalSMV).toFixed(2)} unit="min" accent="#2563eb" />
+            <Stat label="Pitch Time" value={Number(ob.pitchTime).toFixed(2)} unit="min" />
             <Stat label="Target @100%" value={ob.target100} unit="pcs/hr" accent="#16a34a" />
             <Stat label="Operations" value={style.ops.length} />
           </div>

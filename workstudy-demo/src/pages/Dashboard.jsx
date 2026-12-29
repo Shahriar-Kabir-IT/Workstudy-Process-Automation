@@ -24,6 +24,7 @@ export default function Dashboard() {
 
   const stepLabel = (n) => STEPS.find(s => s.n === n)?.label || ''
   const tone = (s) => s.step >= 9 ? 'green' : s.step >= 5 ? 'blue' : s.step >= 3 ? 'cyan' : 'amber'
+  const fmtD = (iso) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : null
 
   return (
     <div className="shell" style={{ gridTemplateColumns: '1fr' }}>
@@ -57,12 +58,12 @@ export default function Dashboard() {
                 <thead>
                   <tr>
                     <th>Style</th><th>Item</th><th>Buyer</th><th>Factory</th><th>Floor / Line</th>
-                    <th>Shape</th><th className="num">SMV</th><th className="num">MP</th><th>Current Step</th><th>Status</th><th></th>
+                    <th>Shape</th><th className="num">SMV</th><th className="num">MP</th><th>Current Step</th><th>Status</th><th>Submitted</th><th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.length === 0 ? (
-                    <tr><td colSpan={11}>
+                    <tr><td colSpan={12}>
                       <div className="center muted" style={{ padding: '38px 0' }}>
                         {needle ? <>No styles match “{q}”.</> : <>No styles yet. Click <b>➕ New Order</b> to create your first order.</>}
                       </div>
@@ -76,10 +77,15 @@ export default function Dashboard() {
                       <td><Badge tone="gray">{s.factory}</Badge></td>
                       <td>{s.line ? `Line ${s.line}` : <span className="muted">—</span>}</td>
                       <td>{s.lineShape ? <Badge tone={s.lineShape === 'U' ? 'cyan' : 'blue'}>{s.lineShape}-shape</Badge> : <span className="muted">—</span>}</td>
-                      <td className="num mono">{s.ops.length ? totalSMV(s.ops) : s.smv}</td>
+                      <td className="num mono">{Number((s.ops.length ? totalSMV(s.ops) : s.smv) || 0).toFixed(2)}</td>
                       <td className="num mono">{s.manpower}</td>
                       <td><span className="muted">Step {s.step}:</span> {stepLabel(s.step)}</td>
                       <td><Badge tone={tone(s)}>{s.status}</Badge></td>
+                      <td className="mono muted" style={{ fontSize: 10.5, whiteSpace: 'nowrap', lineHeight: 1.35 }}>
+                        {fmtD(s.obSubmittedAt) ? <div title="OB submitted for approval">OB {fmtD(s.obSubmittedAt)}</div> : null}
+                        {fmtD(s.layoutSubmittedAt) ? <div title="Layout submitted for verification">Layout {fmtD(s.layoutSubmittedAt)}</div> : null}
+                        {!s.obSubmittedAt && !s.layoutSubmittedAt ? '—' : null}
+                      </td>
                       <td className="right"><span className="btn sm">Open →</span></td>
                     </tr>
                   ))}

@@ -33,6 +33,8 @@ export default function SkillMatrix({ style }) {
   const roster = operatorsFor(style.factory)
   const [q, setQ] = useState('')
   const [workerId, setWorkerId] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
 
   const matches = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -54,6 +56,9 @@ export default function SkillMatrix({ style }) {
       const opBySl = Object.fromEntries(ops.map(o => [o.sl, o]))
       const studies = st.cycleStudies || {}
       for (const [roundN, study] of Object.entries(studies)) {
+        const sdate = study?.header?.date || ''
+        if (fromDate && (!sdate || sdate < fromDate)) continue   // date-range filter
+        if (toDate && (!sdate || sdate > toDate)) continue
         const obs = study?.obs || {}
         for (const [key, cell] of Object.entries(obs)) {
           // key is 'M{machine}-{sl}' (per-process) or legacy 'M{machine}' (whole machine)
@@ -83,7 +88,7 @@ export default function SkillMatrix({ style }) {
       }
     }
     return recs.sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.round - a.round)
-  }, [worker, allStyles, style.factory])
+  }, [worker, allStyles, style.factory, fromDate, toDate])
 
   // per-process rollup
   const byProcess = useMemo(() => {
@@ -127,6 +132,12 @@ export default function SkillMatrix({ style }) {
           <label>🔎 Search worker (ID or name) · {roster.length} on {style.factory}</label>
           <input className="inp" value={q} placeholder="e.g. 10231 or Rahim" onChange={e => setQ(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && matches[0]) { setWorkerId(matches[0].id); setQ('') } }} />
+        </div>
+        <div className="flex wrap" style={{ gap: 12, marginTop: 12, alignItems: 'end' }}>
+          <div className="field" style={{ width: 160 }}><label>📅 From date</label><input className="inp" type="date" value={fromDate} max={toDate || undefined} onChange={e => setFromDate(e.target.value)} /></div>
+          <div className="field" style={{ width: 160 }}><label>To date</label><input className="inp" type="date" value={toDate} min={fromDate || undefined} onChange={e => setToDate(e.target.value)} /></div>
+          {(fromDate || toDate) ? <button className="btn sm" onClick={() => { setFromDate(''); setToDate('') }}>✕ Clear dates</button>
+            : <span className="hint">filters the worker's studies by study date</span>}
         </div>
         {matches.length ? (
           <div className="flex wrap" style={{ gap: 8, marginTop: 10 }}>
@@ -175,7 +186,7 @@ export default function SkillMatrix({ style }) {
                   <div>
                     <div className="ct-l">⭐ Most efficient process</div>
                     <div style={{ fontSize: 17, fontWeight: 700, margin: '2px 0' }}>{bestProc.name}</div>
-                    <div className="muted" style={{ fontSize: 12.5 }}>{bestProc.machine} · SMV <b>{bestProc.smv ?? '—'}</b> · best cycle <b>{bestProc.bestCycle} min</b> · done {bestProc.times}×</div>
+                    <div className="muted" style={{ fontSize: 12.5 }}>{bestProc.machine} · SMV <b>{bestProc.smv != null ? Number(bestProc.smv).toFixed(2) : '—'}</b> · best cycle <b>{bestProc.bestCycle} min</b> · done {bestProc.times}×</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: 30, fontWeight: 800, color: effColor(bestProc.avgEff) }}>{bestProc.avgEff}%</div>
@@ -197,7 +208,7 @@ export default function SkillMatrix({ style }) {
                             <td><b style={{ fontSize: 11.5 }}>{p.name}</b> {p.nnva ? <Badge tone="violet">NNVA</Badge> : null}</td>
                             <td><Badge tone="blue">{p.machine}</Badge></td>
                             <td className="num mono">{p.times}</td>
-                            <td className="num mono muted">{p.smv ?? '—'}</td>
+                            <td className="num mono muted">{p.smv != null ? Number(p.smv).toFixed(2) : '—'}</td>
                             <td className="num mono">{p.bestCycle ?? '—'}</td>
                             <td className="num mono" style={{ fontWeight: 700, color: effColor(p.avgEff) }}>{p.avgEff != null ? p.avgEff + '%' : '—'}</td>
                             <td className="num mono" style={{ color: effColor(p.bestEff) }}>{p.bestEff != null ? p.bestEff + '%' : '—'}</td>
@@ -231,7 +242,7 @@ export default function SkillMatrix({ style }) {
                           <td className="num mono">{r.round}</td>
                           <td><span style={{ fontSize: 11.5 }}>{r.name}</span></td>
                           <td><Badge tone="blue">{r.machine}</Badge></td>
-                          <td className="num mono">{r.smv || '—'}</td>
+                          <td className="num mono">{r.smv ? Number(r.smv).toFixed(2) : '—'}</td>
                           <td className="num mono">{r.avg}</td>
                           <td className="num mono" style={{ color: '#16a34a' }}>{r.avg > 0 ? Math.floor(60 / r.avg) : '—'}</td>
                           <td className="num mono" style={{ fontWeight: 700, color: effColor(r.eff) }}>{r.eff != null ? r.eff + '%' : '—'}</td>

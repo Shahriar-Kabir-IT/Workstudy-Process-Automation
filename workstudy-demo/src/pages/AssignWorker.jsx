@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { ProgressRail } from '../components/Shell.jsx'
 import { Badge, Note } from '../components/ui.jsx'
+import SearchSelect from '../components/SearchSelect.jsx'
 import { computeOB } from '../engine/calc.js'
 
 const BAND = 0.05
@@ -120,7 +121,9 @@ export default function AssignWorker({ style }) {
 
       {/* ① assign a worker to each station (filtered) */}
       <div className="card mt">
-        <div className="card-head"><h3>① Assign worker to each machine {section ? <Badge tone="blue">{section}</Badge> : null}</h3><span className="hint">{machines.length} station{machines.length === 1 ? '' : 's'} · a process on N machines = N workers</span></div>
+        <div className="card-head"><h3>① Assign worker to each machine {section ? <Badge tone="blue">{section}</Badge> : null}</h3>
+          <span className="hint">{machines.length} station{machines.length === 1 ? '' : 's'} · 🔍 each station has its own worker search · a process on N machines = N workers</span>
+        </div>
         <div className="card-pad aw-grid">
           {machines.map(m => {
             const list = mops[m] || []
@@ -143,14 +146,13 @@ export default function AssignWorker({ style }) {
                     )
                   })}
                 </div>
-                <select className="inp" value={workers[m] || ''} disabled={!lineOperators.length} onChange={e => setWorker(m, e.target.value)} title={workers[m] ? opById[workers[m]]?.name : ''} style={{ height: 36, fontSize: 11.5 }}>
-                  <option value="">— select worker —</option>
-                  {candFor(m).map(o => {
+                <SearchSelect value={workers[m] || ''} disabled={!lineOperators.length} minWidth={0}
+                  onChange={v => setWorker(m, v)} placeholder="— select worker —"
+                  options={candFor(m).map(o => {
                     const at = assignedAt[o.id]
                     const busy = at && String(at) !== String(m)
-                    return <option key={o.id} value={o.id}>{o.id} · {o.name}{o.grade ? ' · ' + o.grade : ''}{busy ? ` — ⚠ already on W${at}` : ''}</option>
-                  })}
-                </select>
+                    return { value: o.id, label: `${o.id} · ${o.name}`, sub: o.grade || '', note: busy ? `⚠ on W${at}` : '' }
+                  })} />
               </div>
             )
           })}

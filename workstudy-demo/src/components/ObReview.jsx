@@ -36,7 +36,7 @@ export function ObTable({ ob, maxHeight = 420 }) {
         <tfoot>
           <tr>
             <td colSpan={4} style={{ fontWeight: 700 }}>Total · {ob.rows.length} operations</td>
-            <td className="num mono" style={{ fontWeight: 700 }}>{ob.totalSMV}</td>
+            <td className="num mono" style={{ fontWeight: 700 }}>{Number(ob.totalSMV).toFixed(2)}</td>
             <td colSpan={3}></td>
           </tr>
         </tfoot>

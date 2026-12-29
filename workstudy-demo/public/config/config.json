@@ -85,13 +85,16 @@
   "permissions": {
     "obPrepare": [
       "WSE",
+      "SR_WSE",
       "ADMIN"
     ],
     "sampleManage": [
-      "WSE"
+      "WSE",
+      "SR_WSE"
     ],
     "sampleDecide": [
       "WSE",
+      "SR_WSE",
       "ASST_MGR_CENTRAL",
       "ADMIN"
     ],
@@ -104,12 +107,14 @@
       "ADMIN"
     ],
     "layoutVerify": [
+      "SR_WSE",
       "SR_MGR",
       "ASST_MGR_CENTRAL",
       "ADMIN"
     ],
     "changeRequest": [
-      "WSE"
+      "WSE",
+      "SR_WSE"
     ],
     "changeDecide": [
       "ASST_MGR_CENTRAL",

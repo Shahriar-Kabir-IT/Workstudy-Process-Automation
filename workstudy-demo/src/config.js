@@ -46,7 +46,7 @@ export const DEFAULTS = {
 
   // Product categories — mirror the OB Library (Excel). Loaded live from the API at runtime;
   // this list is the offline fallback.
-  categories: ['MENS', 'WOMENS', 'BOYS', 'KIDS', 'OVERSIZE'],
+  categories: ['BABY', "KID'S", "MEN'S", 'OVERSIZE', 'TODDLER', "WOMEN'S"],
 
   // ---- 10-step workflow (relabel / reorder here) ----
   steps: [
@@ -64,13 +64,13 @@ export const DEFAULTS = {
 
   // ---- RBAC: which roles may do each action (add/remove roles freely) ----
   permissions: {
-    obPrepare: ['WSE', 'ADMIN'],        // may add/edit operations & build the OB (ADMIN: SMV editor)
-    sampleManage: ['WSE'],              // may upload / manage sample photos
-    sampleDecide: ['WSE', 'ASST_MGR_CENTRAL', 'ADMIN'],
+    obPrepare: ['WSE', 'SR_WSE', 'ADMIN'],        // may add/edit operations & build the OB (ADMIN: SMV editor)
+    sampleManage: ['WSE', 'SR_WSE'],              // may upload / manage sample photos
+    sampleDecide: ['WSE', 'SR_WSE', 'ASST_MGR_CENTRAL', 'ADMIN'],
     obApprove: ['ASST_MGR_CENTRAL', 'ADMIN'],
     obReject: ['ASST_MGR_CENTRAL', 'ADMIN'],
-    layoutVerify: ['SR_MGR', 'ASST_MGR_CENTRAL', 'ADMIN'],
-    changeRequest: ['WSE'],
+    layoutVerify: ['SR_WSE', 'SR_MGR', 'ASST_MGR_CENTRAL', 'ADMIN'],
+    changeRequest: ['WSE', 'SR_WSE'],
     changeDecide: ['ASST_MGR_CENTRAL', 'ADMIN'],
   },
 

@@ -8,7 +8,7 @@ import { can, NNVA_LIBRARY } from '../data/seed.js'
 import ObLibraryPicker from '../components/ObLibraryPicker.jsx'
 
 // Special operations priced per point (SMV = points × rate)
-const SPECIAL_OPS = [
+export const SPECIAL_OPS = [
   { name: 'Bartack', machine: 'BTK', rate: 0.05 },
   { name: 'Eyelet', machine: 'EYELET', rate: 0.12 },
   { name: 'Button Hole', machine: 'BH', rate: 0.10 },
@@ -98,7 +98,7 @@ export default function OperationBreakdown({ style }) {
     w.document.close(); w.focus()
     setTimeout(() => { w.print(); w.close() }, 400)
   }
-  const submit = () => { updateStyle(style.id, { step: Math.max(style.step, 4), status: 'OB Approval' }); nav(`/style/${style.id}/approval`) }
+  const submit = () => { updateStyle(style.id, { step: Math.max(style.step, 4), status: 'OB Approval', obSubmittedAt: new Date().toISOString() }); nav(`/style/${style.id}/approval`) }
   const createNewOB = () => updateStyle(style.id, { obApproved: false, approvedBy: null, obVersion: (style.obVersion || 1) + 1, step: 3, status: 'Operation Breakdown', layoutVerified: false, changeRequest: null, obRejected: null })
 
   const ob = ops.length ? computeOB(ops, style.manpower) : null
@@ -157,8 +157,8 @@ export default function OperationBreakdown({ style }) {
         <div className="grid cols-4" style={{ marginBottom: 16 }}>
           <Stat label="Machine SMV" value={ob.machineSMV} unit="min" accent="#2563eb" />
           <Stat label="Manual SMV" value={ob.manualSMV} unit="min" foot="Helper + Ironman" accent="#0891b2" />
-          <Stat label="Total SMV" value={ob.totalSMV} unit="min" accent="#14303f" />
-          <Stat label="Pitch Time" value={ob.pitchTime} unit="min" foot={`Total SMV ÷ ${ob.opCount} ops (excl. NNVA & QC)`} />
+          <Stat label="Total SMV" value={Number(ob.totalSMV).toFixed(2)} unit="min" accent="#14303f" />
+          <Stat label="Pitch Time" value={Number(ob.pitchTime).toFixed(2)} unit="min" foot={`Total SMV ÷ ${ob.opCount} ops (excl. NNVA & QC)`} />
           <Stat label="Target @100%" value={ob.target100} unit="pcs/hr" accent="#16a34a" />
           <Stat label="Target @80%" value={ob.target80} unit="pcs/hr" accent="#65a30d" />
           <Stat label="Target @70%" value={ob.target70} unit="pcs/hr" accent="#d97706" />

@@ -3,6 +3,7 @@ import { useStore } from './store.jsx'
 import { StepSidebar, Topbar } from './components/Shell.jsx'
 
 import Login from './pages/Login.jsx'
+import ChangePasswordScreen from './pages/ChangePassword.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import AdminLayout from './pages/AdminDashboard.jsx'
 import NewOrder from './pages/NewOrder.jsx'
@@ -54,6 +55,8 @@ export default function App() {
       </Routes>
     )
   }
+  // force a password change before any app access (first login / after an admin reset)
+  if (user.mustChangePassword) return <ChangePasswordScreen />
   return (
     <Routes>
       <Route path="/login" element={<Navigate to="/dashboard" />} />

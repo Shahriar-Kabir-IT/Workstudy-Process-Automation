@@ -131,6 +131,7 @@ const publicUser = (u) => ({
   roleLabel: ROLE_META[u.role]?.label || u.role,
   factory: u.factory_code, crossFactory: u.cross_factory,
   lines: u.lines, active: u.active, email: u.email, createdAt: u.created_at,
+  mustChangePassword: !!u.must_change_password,
 })
 
 // GET /api/admin/users
@@ -149,10 +150,10 @@ r.post('/users', requireAction('userManage'), async (req, res, next) => {
     if (!ROLES.includes(b.role)) return res.status(400).json({ error: `unknown role '${b.role}'` })
     const hash = await bcrypt.hash(b.password, 12)
     const { rows } = await query(
-      `INSERT INTO users (username, name, password_hash, role, factory_code, cross_factory, lines, email, active)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      `INSERT INTO users (username, name, password_hash, role, factory_code, cross_factory, lines, email, active, must_change_password)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
       [String(b.username).trim(), b.name || b.username, hash, b.role, b.factory || null,
-        !!b.crossFactory, b.lines || null, b.email || null, b.active !== false])
+        !!b.crossFactory, b.lines || null, b.email || null, b.active !== false, b.mustChangePassword !== false])
     await logAudit(req.user.name, 'user.create', 'user', rows[0].id, clientIp(req))
     res.status(201).json(publicUser(rows[0]))
   } catch (e) {
@@ -176,7 +177,7 @@ r.put('/users/:id', requireAction('userManage'), async (req, res, next) => {
     if ('lines' in b) set('lines', b.lines || null)
     if ('email' in b) set('email', b.email || null)
     if ('active' in b) set('active', !!b.active)
-    if (b.password) set('password_hash', await bcrypt.hash(b.password, 12))
+    if (b.password) { set('password_hash', await bcrypt.hash(b.password, 12)); set('must_change_password', true) }  // admin reset → force change on next login
     if (!sets.length) return res.status(400).json({ error: 'nothing to update' })
     params.push(req.params.id)
     const { rows } = await query(`UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`, params)

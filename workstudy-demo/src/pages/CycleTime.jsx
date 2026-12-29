@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { ProgressRail } from '../components/Shell.jsx'
 import { Badge, Note } from '../components/ui.jsx'
+import SearchSelect from '../components/SearchSelect.jsx'
 import { computeOB, round, uclCT, lclCT, cycleGap, effPct } from '../engine/calc.js'
 
 const ROUNDS = [
@@ -22,16 +23,24 @@ function RunSecs({ start }) {
 }
 const emptyStudy = { obs: {}, nnva: [], currentPcs: '', plannedPcs: '', header: {} }
 
-// balancing control chart: capacity LINE across stations + mean / UCL / LCL control lines
-function BalanceChart({ caps, mean, hi, lo }) {
-  const W = 960, H = 250, pad = { l: 38, r: 12, t: 30, b: 44 }
+// Defined at module scope (NOT inside CycleTime) so it keeps a stable identity across renders —
+// otherwise every keystroke remounts the header inputs and they lose focus after one character.
+const Field = ({ k, children }) => <div className="ct-f"><span>{k}</span>{children}</div>
+
+// balancing control chart: ONE point per workstation. Every workstation is labelled, and the
+// bottom axis carries "W# · machine · capacity" (capacity beside the machine name, not above the point).
+// Built as an SVG string so the exact same chart can be embedded in the print window.
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+function balanceChartSVG({ caps, mean, hi, lo }) {
+  const W = 960, H = 320, pad = { l: 38, r: 12, t: 30, b: 112 }
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b
   const n = caps.length || 1
   const cw = iw / n
-  const max = Math.max(mean, hi, ...caps.map(c => c.value), 1) * 1.08
+  const max = Math.max(mean, hi, ...caps.map(c => c.value), 1) * 1.1
   const y = (v) => pad.t + ih - (v / max) * ih
   const cx = (i) => pad.l + i * cw + cw / 2
-  const step = Math.ceil(n / 46)
+  const axisY = H - pad.b + 12
+  const fontSz = n > 60 ? 5.6 : n > 45 ? 6.2 : n > 30 ? 7 : 8
   const colOf = (v) => v < lo ? '#dc2626' : v > hi ? '#2563eb' : '#16a34a'   // below lower = bottleneck
   const pts = caps.map((c, i) => `${cx(i).toFixed(1)},${y(c.value).toFixed(1)}`).join(' ')
   const legend = [
@@ -39,31 +48,20 @@ function BalanceChart({ caps, mean, hi, lo }) {
     { c: '#16a34a', t: `Bpt ${Math.round(mean)}`, d: '0' },
     { c: '#dc2626', t: `Lower ${Math.round(lo)}`, d: '4 3' },
   ]
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', display: 'block' }}>
-      {legend.map((g, i) => (
-        <g key={i} transform={`translate(${pad.l + i * 150}, 12)`}>
-          <line x1={0} y1={0} x2={18} y2={0} stroke={g.c} strokeWidth="2.5" strokeDasharray={g.d} />
-          <text x={23} y={3.5} fontSize="11" fill={g.c} fontWeight="700">{g.t}</text>
-        </g>
-      ))}
-      {[0, 0.5, 1].map((f, i) => <line key={i} x1={pad.l} y1={y(max * f)} x2={W - pad.r} y2={y(max * f)} stroke="#eef2f7" />)}
-      {/* control lines */}
-      <line x1={pad.l} y1={y(hi)} x2={W - pad.r} y2={y(hi)} stroke="#0891b2" strokeWidth="1.3" strokeDasharray="4 3" />
-      <line x1={pad.l} y1={y(mean)} x2={W - pad.r} y2={y(mean)} stroke="#16a34a" strokeWidth="1.6" />
-      <line x1={pad.l} y1={y(lo)} x2={W - pad.r} y2={y(lo)} stroke="#dc2626" strokeWidth="1.3" strokeDasharray="4 3" />
-      {/* capacity line + colored markers */}
-      <polyline points={pts} fill="none" stroke="#475569" strokeWidth="1.6" strokeLinejoin="round" />
-      {caps.map((c, i) => (
-        <g key={i}>
-          <circle cx={cx(i)} cy={y(c.value)} r="3.2" fill={colOf(c.value)} stroke="#fff" strokeWidth="1">
-            <title>{c.label} · {c.name} — {c.value} pcs/hr</title>
-          </circle>
-          {i % step === 0 ? <text x={cx(i)} y={H - 30} textAnchor="end" fontSize="8" fill="#94a3b8" transform={`rotate(-55 ${cx(i)} ${H - 30})`}>{c.label}</text> : null}
-        </g>
-      ))}
-    </svg>
-  )
+  const legendSVG = legend.map((g, i) => `<g transform="translate(${pad.l + i * 150}, 12)"><line x1="0" y1="0" x2="18" y2="0" stroke="${g.c}" stroke-width="2.5" stroke-dasharray="${g.d}"/><text x="23" y="3.5" font-size="11" fill="${g.c}" font-weight="700">${g.t}</text></g>`).join('')
+  const grid = [0, 0.5, 1].map(f => `<line x1="${pad.l}" y1="${y(max * f)}" x2="${W - pad.r}" y2="${y(max * f)}" stroke="#eef2f7"/>`).join('')
+  const ctrl = `<line x1="${pad.l}" y1="${y(hi)}" x2="${W - pad.r}" y2="${y(hi)}" stroke="#0891b2" stroke-width="1.3" stroke-dasharray="4 3"/><line x1="${pad.l}" y1="${y(mean)}" x2="${W - pad.r}" y2="${y(mean)}" stroke="#16a34a" stroke-width="1.6"/><line x1="${pad.l}" y1="${y(lo)}" x2="${W - pad.r}" y2="${y(lo)}" stroke="#dc2626" stroke-width="1.3" stroke-dasharray="4 3"/>`
+  const poly = `<polyline points="${pts}" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round"/>`
+  const marks = caps.map((c, i) => {
+    const X = cx(i).toFixed(1), Y = y(c.value).toFixed(1)
+    const label = `${esc(c.label)} · <tspan fill="#2563eb" font-weight="700">${esc(c.machine)}</tspan> · <tspan fill="${colOf(c.value)}" font-weight="700">${c.value}</tspan>`
+    return `<g><circle cx="${X}" cy="${Y}" r="3" fill="${colOf(c.value)}" stroke="#fff" stroke-width="1"><title>${esc(c.label)} · ${esc(c.machine)} — ${c.value} pcs/hr</title></circle>`
+      + `<text x="${X}" y="${axisY}" text-anchor="end" font-size="${fontSz}" fill="#64748b" transform="rotate(-55 ${X} ${axisY})">${label}</text></g>`
+  }).join('')
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${legendSVG}${grid}${ctrl}${poly}${marks}</svg>`
+}
+function BalanceChart(props) {
+  return <div dangerouslySetInnerHTML={{ __html: balanceChartSVG(props) }} />
 }
 
 export default function CycleTime({ style }) {
@@ -102,7 +100,7 @@ export default function CycleTime({ style }) {
   // one row PER PROCESS — a machine with 2 processes is timed individually (W27 appears twice)
   const baseStations = Object.keys(mops).map(Number).filter(m => (mops[m] || []).length).sort((a, b) => a - b)
     .flatMap(m => {
-      const procs = (mops[m] || []).map(sl => opBySl[sl]).filter(Boolean)
+      const procs = (mops[m] || []).map(sl => opBySl[sl]).filter(Boolean).filter(o => (o.machine || '').toUpperCase() !== 'QC')   // QC has no function in cycle time
       return procs.map((o) => ({
         key: 'M' + m + '-' + o.sl, label: 'W' + m, m,
         name: o.name, machine: o.machine, smv: o.smv || 0, defaultOp: machineWorker[m], nnva: !!o.nnva,
@@ -157,23 +155,44 @@ export default function CycleTime({ style }) {
   const activeIdx = stations.findIndex(st => !stDone(st.key))   // -1 when all done
 
   // ---- calculations ----
-  const ALLOWANCE = 1.15   // 15% allowance added to the observed average cycle time
-  const rows = stations.map(st => { const a = round(avgOf(readsOf(st.key)) * ALLOWANCE, 3); return { ...st, avg: a, cap: a > 0 ? Math.floor(60 / a) : 0 } })
+  // Cycle-time balancing uses the RAW observed average — NO 15% allowance (SMV already carries its allowances).
+  // Cap / hr = round(60 ÷ Avg) so it matches the Avg actually shown (60 ÷ 0.069 = 870, not 886).
+  const rows = stations.map(st => { const a = round(avgOf(readsOf(st.key)), 3); return { ...st, raw: a, avg: a, cap: a > 0 ? Math.round(60 / a) : 0 } })
   // rowspan for the merged Station cell: >0 = first row of a machine group (span N), 0 = continuation
   const machineSpan = rows.map((st, i) => {
     if (i > 0 && rows[i - 1].m === st.m) return 0
     let s = 1; for (let j = i + 1; j < rows.length && rows[j].m === st.m; j++) s++
     return s
   })
+  // one workstation with N processes → ONE averaged Avg+15% & Cap/hr (and its machine name(s))
+  const blockAgg = (idx, span) => {
+    const block = rows.slice(idx, idx + span)
+    const avgs = block.map(r => r.avg).filter(x => x > 0)
+    // A worker doing N processes on one station performs ALL of them per piece, so the station
+    // cycle = Σ of its processes' averages (each already ÷5 readings) — NOT the mean of them.
+    const avg = avgs.length ? round(avgs.reduce((a, b) => a + b, 0), 3) : 0
+    return {
+      avg,
+      cap: avg > 0 ? Math.round(60 / avg) : 0,   // Cap / hr = round(60 ÷ station cycle)
+      machines: [...new Set(block.map(r => r.machine).filter(Boolean))],
+    }
+  }
   const observed = rows.filter(r => r.avg > 0)
   const totalTime = round(observed.reduce((s, r) => s + r.avg, 0), 2)
   const workers = new Set(stations.map(s => s.m)).size   // distinct machines = operators (a machine may hold 2 processes)
   // SMV of the processes actually placed on the line (the stations being studied)
   const placedSls = new Set(Object.values(mops).flat())
   const smv = round([...placedSls].reduce((s, sl) => s + (opBySl[sl]?.smv || 0), 0), 2)
-  // auto Total Machine / Non-Machine time (CR Cycle 4): machine processes vs Manual/HP/QC
-  const macTime = round([...placedSls].reduce((s, sl) => { const o = opBySl[sl]; return s + (o && !/^(MANUAL|HP|QC)$/i.test(o.machine || '') ? (o.smv || 0) : 0) }, 0), 2)
-  const nonMacTime = round(smv - macTime, 2)
+  // Total M/C & Non-M/C CONTINUOUS time = Σ observed avg cycle time (WITHOUT the 15% allowance):
+  //   M/C     = all machine processes · Non-M/C = helper(HP) + ironman(IM). QC is excluded from both.
+  const macClass = (mc) => {
+    const u = (mc || '').toUpperCase()
+    if (u === 'QC') return 'qc'
+    if (u === 'HP' || u === 'HELPER' || u === 'MANUAL' || /IRON|^IM$|^PS$|PRESS/.test(u)) return 'non'
+    return 'mac'
+  }
+  const macTime = round(rows.reduce((s, r) => s + (macClass(r.machine) === 'mac' ? (r.raw || 0) : 0), 0), 2)
+  const nonMacTime = round(rows.reduce((s, r) => s + (macClass(r.machine) === 'non' ? (r.raw || 0) : 0), 0), 2)
   // pitch time (takt) = Total SMV ÷ operation count (excl. NNVA & QC) — the per-station balancing target the layout was built on
   const pitch = style.manpower > 0 ? round(computeOB(ops, style.manpower).pitchTime, 3) : 0
   const pBand = round(pitch * 0.1, 3)   // ±10% balance window around pitch
@@ -195,11 +214,13 @@ export default function CycleTime({ style }) {
   const peakEff = workers && smv ? effPct(plannedPcs, smv, workers) : 0
   const currentEff = workers && smv ? effPct(currentPcs, smv, workers) : 0
 
-  const caps = observed.map(r => ({ label: r.label, name: r.name, value: r.cap }))
+  // chart is WORKSTATION-wise: one point per station, carrying its machine name(s) & merged capacity
+  const caps = rows.reduce((acc, _st, idx) => {
+    if (machineSpan[idx] > 0) { const ag = blockAgg(idx, machineSpan[idx]); if (ag.avg > 0) acc.push({ label: rows[idx].label, machine: ag.machines.join('·'), name: ag.machines.join('·'), value: ag.cap }) }
+    return acc
+  }, [])
   const H = study.header || {}
   const setH = (k, v) => patch({ header: { ...H, [k]: v } })
-
-  const Field = ({ k, children }) => <div className="ct-f"><span>{k}</span>{children}</div>
 
   const FAC = { AGL: 'ANANTA GARMENTS LTD', AJL: 'ANANTA JEANSWEAR LTD', ASL: 'ANANTA SPORTSWEAR LTD', ABM: 'ABM FASHIONS LTD' }
   const printCycle = () => {
@@ -228,6 +249,7 @@ export default function CycleTime({ style }) {
       .ctg{border-collapse:collapse;width:100%;margin-bottom:8px;table-layout:fixed}.ctg td{border:1px solid #cbd5e1;padding:2px 3px;text-align:center;overflow:hidden;vertical-align:top}
       .ctg td:first-child{width:62px;background:#eef2f7;font-weight:700;text-align:left}
       .ctg .h td{background:#e2e8f0;font-weight:700}.ctg .pn{font-size:8px;line-height:1.1;height:46px}.ctg .cp td,.ctg tr.cp td{color:#dc2626;font-weight:700}
+      .ct-graph{border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;margin-bottom:10px;break-inside:avoid}.ct-graph-h{font-weight:700;font-size:11px;margin-bottom:2px}
       @media print{.ctg{break-inside:avoid}}`
     const w = window.open('', '_blank', 'width=1200,height=800')
     if (!w) return
@@ -236,6 +258,7 @@ export default function CycleTime({ style }) {
       <div class="ct-smv">S.M.V : ${smv}</div>
       <div class="ct-hdr"><table class="kv">${left}</table><table class="kv">${mid}</table><table class="kv">${mc}</table></div>
       <div class="ct-sum">${sumHtml}</div>
+      ${caps.length ? `<div class="ct-graph"><div class="ct-graph-h">Cycle Time Graph — Process Capacity (Balancing)</div>${balanceChartSVG({ caps, mean: potential, hi: capHi, lo: capLo })}</div>` : ''}
       ${grid}
       </body></html>`)
     w.document.close(); w.focus()
@@ -308,16 +331,14 @@ export default function CycleTime({ style }) {
       {/* observation grid */}
       <div className="card mt">
         <div className="card-head"><h3>Observation — Round {roundN}</h3>
-          <span className="hint">{locked ? '🔒 Round complete & locked — delete a cycle (✕) to re-measure' : 'sequential: finish a station’s 5 cycles to unlock the next · ▲▼ reorder · Avg incl. 15% allowance'}{pitch > 0 ? ` · status vs pitch ${pitch} min` : ''}</span>
+          <span className="hint">{locked ? '🔒 Round complete & locked — delete a cycle (✕) to re-measure' : 'finish a station’s 5 cycles to unlock the next · ▲▼ reorder · 🔍 search inside each operator box · Avg = observed (no 15%)'}{pitch > 0 ? ` · vs pitch ${pitch.toFixed(2)} min` : ''}</span>
         </div>
         <div className="table-wrap" style={{ border: 'none', borderRadius: 0, maxHeight: 460 }}>
           <table className="ct-table">
-            <thead><tr><th>Station</th><th>Process</th><th>M/c</th><th>Operator</th><th>⏱ Timer</th><th className="num" colSpan={5}>5 Cycle Times (min)</th><th className="num">Avg +15%</th><th className="num">Cap/hr</th><th>Status</th></tr></thead>
+            <thead><tr><th>Station</th><th>Process</th><th>M/c</th><th>Operator</th><th>⏱ Timer</th><th className="num" colSpan={5}>5 Cycle Times (min)</th><th className="num">Avg (min)</th><th className="num">Cap/hr</th><th>Status</th></tr></thead>
             <tbody>
               {rows.map((st, idx) => {
                 const reads = readsOf(st.key)
-                // status vs PITCH TIME: within ±10% of pitch = balanced; above = bottleneck; below = fast
-                const within = st.avg > 0 && pitch > 0 && st.avg <= pitch + pBand && st.avg >= pitch - pBand
                 const running = timer && timer.key === st.key
                 const full = stDone(st.key)
                 // sequential: locked until every earlier station has its 5 cycles
@@ -325,7 +346,7 @@ export default function CycleTime({ style }) {
                 const mv = { fontSize: 8, lineHeight: 1, padding: '1px 3px', border: '1px solid var(--line)', background: '#fff', cursor: 'pointer', borderRadius: 3 }
                 return (
                   <tr key={st.key} style={st.nnva ? { background: '#faf7ff' } : seqLocked ? { background: '#f8fafc', opacity: 0.55 } : null}>
-                    {machineSpan[idx] > 0 ? <td className="mono" rowSpan={machineSpan[idx]} style={{ verticalAlign: 'middle', borderRight: '1px solid var(--line)', fontWeight: 700 }}>{st.label}</td> : null}
+                    {machineSpan[idx] > 0 ? <td className="mono" rowSpan={machineSpan[idx]} style={{ verticalAlign: 'middle', borderRight: '1px solid var(--line)', fontWeight: 700 }}>{st.label}<span className="muted" style={{ display: 'block', fontSize: 10, fontWeight: 600 }}>{blockAgg(idx, machineSpan[idx]).machines.join(' · ')}</span></td> : null}
                     <td style={{ minWidth: 150 }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                         {!locked ? <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 1 }}>
@@ -336,10 +357,9 @@ export default function CycleTime({ style }) {
                       </span> {seqLocked ? <Badge tone="gray">🔒 locked</Badge> : null} {st.nnva ? <Badge tone="violet">NNVA</Badge> : null}</td>
                     <td><Badge tone="blue">{st.machine}</Badge></td>
                     <td>
-                      <select className="inp ct-in" style={{ minWidth: 120 }} value={opFor(st)} disabled={full || seqLocked} onChange={e => setOp(st.key, e.target.value)}>
-                        <option value="">— operator —</option>
-                        {lineOperators.map(o => <option key={o.id} value={o.id}>{o.id} · {o.name}{o.grade ? ' · ' + o.grade : ''}</option>)}
-                      </select>
+                      <SearchSelect value={opFor(st)} disabled={full || seqLocked} minWidth={120}
+                        onChange={v => setOp(st.key, v)} placeholder="— operator —"
+                        options={lineOperators.map(o => ({ value: o.id, label: `${o.id} · ${o.name}`, sub: o.grade || '' }))} />
                     </td>
                     <td>
                       <button className="btn sm" disabled={(full && !running) || seqLocked}
@@ -355,9 +375,15 @@ export default function CycleTime({ style }) {
                           : <input className="inp ct-read" type="number" step="0.01" disabled={seqLocked} value={reads[i] ?? ''} onChange={e => setRead(st.key, i, e.target.value)} />}
                       </td>
                     ))}
-                    <td className="num mono" style={{ fontWeight: 700 }}>{st.avg || '—'}</td>
-                    <td className="num mono" style={{ color: '#16a34a', fontWeight: 600 }}>{st.cap || '—'}</td>
-                    <td>{st.avg <= 0 ? <span className="muted">—</span> : !pitch ? '—' : within ? <Badge tone="green">In control</Badge> : st.avg > pitch + pBand ? <Badge tone="red">Bottleneck</Badge> : <Badge tone="blue">Fast</Badge>}</td>
+                    {machineSpan[idx] > 0 ? (() => {
+                      const ag = blockAgg(idx, machineSpan[idx])
+                      const win = ag.avg > 0 && pitch > 0 && ag.avg <= pitch + pBand && ag.avg >= pitch - pBand
+                      return (<>
+                        <td className="num mono" rowSpan={machineSpan[idx]} style={{ fontWeight: 700, verticalAlign: 'middle' }}>{ag.avg || '—'}</td>
+                        <td className="num mono" rowSpan={machineSpan[idx]} style={{ color: '#16a34a', fontWeight: 600, verticalAlign: 'middle' }}>{ag.cap || '—'}</td>
+                        <td rowSpan={machineSpan[idx]} style={{ verticalAlign: 'middle' }}>{ag.avg <= 0 ? <span className="muted">—</span> : !pitch ? '—' : win ? <Badge tone="green">In control</Badge> : ag.avg > pitch + pBand ? <Badge tone="red">Bottleneck</Badge> : <Badge tone="blue">Fast</Badge>}</td>
+                      </>)
+                    })() : null}
                   </tr>
                 )
               })}

@@ -46,6 +46,7 @@ export const api = {
   auth: {
     login: (username, password) => request('POST', '/api/auth/login', { body: { username, password } }),
     me: () => get('/api/auth/me'),
+    changePassword: (currentPassword, newPassword) => request('POST', '/api/auth/change-password', { body: { currentPassword, newPassword } }),
   },
 
   styles: {

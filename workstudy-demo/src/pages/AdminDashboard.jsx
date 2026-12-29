@@ -4,12 +4,15 @@ import { useStore } from '../store.jsx'
 import { Topbar } from '../components/Shell.jsx'
 import { Stat, Badge, Note } from '../components/ui.jsx'
 import { BarChart } from '../components/charts.jsx'
-import { FACTORIES, floorsForFactory, lineCount, STEPS, linesOf } from '../data/seed.js'
+import { FACTORIES, floorsForFactory, lineCount, STEPS, linesOf, NNVA_LIBRARY } from '../data/seed.js'
 import { computeOB, baseSmvOf, effSmv, applyAllowances, round } from '../engine/calc.js'
 import { ObTable, ObVersionList, ObDiff } from '../components/ObReview.jsx'
+import ObLibraryPicker from '../components/ObLibraryPicker.jsx'
+import { SPECIAL_OPS } from './OperationBreakdown.jsx'
 import { MachineLayoutView } from '../components/MachineLayout.jsx'
 import { appendVersion, prevApprovedOps } from '../engine/obdiff.js'
 
+const fmtSubmitted = (iso) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : '—'
 const U_COLOR = '#16a34a', I_COLOR = '#eab308'   // vivid green (U) / vivid yellow (I)
 const onFill = (shape) => (shape === 'U' ? '#ffffff' : '#1f2937')   // dark text on yellow
 const TABS = [
@@ -109,21 +112,33 @@ function Overview({ user, kpis, allStyles }) {
 }
 
 function Approvals({ actions, onOpen }) {
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const rows = needle
+    ? actions.filter(a => [a.s.styleNo, a.s.item, a.s.buyer, a.s.factory, a.label].some(v => (v || '').toString().toLowerCase().includes(needle)))
+    : actions
   return (
     <>
       <div className="page-head"><div><h1>✅ Pending Approvals</h1><div className="sub">review the details, then approve or reject</div></div></div>
       <div className="card">
-        <div className="card-head"><h3>Queue</h3><span className="hint">{actions.length} item{actions.length === 1 ? '' : 's'}</span></div>
+        <div className="card-head">
+          <h3>Queue</h3>
+          <div className="flex" style={{ gap: 10, alignItems: 'center' }}>
+            <input className="inp" value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Search style, item, buyer, factory…" style={{ width: 'min(300px, 60vw)', height: 32 }} />
+            <span className="hint">{rows.length} item{rows.length === 1 ? '' : 's'}</span>
+          </div>
+        </div>
         <div className="table-wrap" style={{ border: 'none', borderRadius: 0 }}>
           <table>
-            <thead><tr><th>Style</th><th>Factory</th><th>Action needed</th><th></th></tr></thead>
+            <thead><tr><th>Style</th><th>Factory</th><th>Action needed</th><th>Submitted</th><th></th></tr></thead>
             <tbody>
-              {actions.length === 0 ? <tr><td colSpan={4}><div className="center muted" style={{ padding: '34px 0' }}>Nothing pending 🎉</div></td></tr> : null}
-              {actions.map((a, i) => (
+              {rows.length === 0 ? <tr><td colSpan={5}><div className="center muted" style={{ padding: '34px 0' }}>{needle ? 'No matching approvals.' : 'Nothing pending 🎉'}</div></td></tr> : null}
+              {rows.map((a, i) => (
                 <tr key={i} style={{ cursor: 'pointer' }} onClick={() => onOpen(a)}>
                   <td><b>{a.s.styleNo}</b> · {a.s.item}</td>
                   <td><Badge tone="gray">{a.s.factory}</Badge></td>
                   <td><Badge tone={a.tone}>{a.label}</Badge></td>
+                  <td className="mono muted" style={{ fontSize: 11, whiteSpace: 'nowrap' }} title={a.type === 'verify' ? 'Layout submitted for verification' : 'OB submitted for approval'}>{fmtSubmitted(a.type === 'verify' ? a.s.layoutSubmittedAt : a.s.obSubmittedAt)}</td>
                   <td className="right"><span className="btn sm">Review →</span></td>
                 </tr>
               ))}
@@ -136,16 +151,25 @@ function Approvals({ actions, onOpen }) {
 }
 
 function Styles({ allStyles, onOpen }) {
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const rows = needle
+    ? allStyles.filter(s => [s.styleNo, s.item, s.buyer, s.factory, s.status, s.category].some(v => (v || '').toString().toLowerCase().includes(needle)))
+    : allStyles
   return (
     <>
-      <div className="page-head"><div><h1>🧵 All Styles</h1><div className="sub">{allStyles.length} total · click any order for full details</div></div></div>
+      <div className="page-head"><div><h1>🧵 All Styles</h1><div className="sub">{needle ? `${rows.length} of ${allStyles.length}` : `${allStyles.length} total`} · click any order for full details</div></div></div>
       <div className="card">
+        <div className="card-head">
+          <h3>Styles</h3>
+          <input className="inp" value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Search style, item, buyer, factory, status…" style={{ width: 'min(320px, 60vw)', height: 32 }} />
+        </div>
         <div className="table-wrap" style={{ border: 'none', borderRadius: 0 }}>
           <table>
-            <thead><tr><th>Style</th><th>Item</th><th>Buyer</th><th>Factory</th><th>Lines</th><th>Step</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Style</th><th>Item</th><th>Buyer</th><th>Factory</th><th>Lines</th><th>Step</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
             <tbody>
-              {allStyles.length === 0 ? <tr><td colSpan={8}><div className="center muted" style={{ padding: '34px 0' }}>No styles yet.</div></td></tr> : null}
-              {allStyles.map(s => {
+              {rows.length === 0 ? <tr><td colSpan={9}><div className="center muted" style={{ padding: '34px 0' }}>{needle ? 'No matching styles.' : 'No styles yet.'}</div></td></tr> : null}
+              {rows.map(s => {
                 const ls = linesOf(s)
                 return (
                   <tr key={s.id} style={{ cursor: 'pointer' }} onClick={() => onOpen(s)}>
@@ -154,6 +178,11 @@ function Styles({ allStyles, onOpen }) {
                     <td>{ls.length ? (ls.length === 1 ? `L${ls[0].no}` : `${ls.length} lines`) : <span className="muted">—</span>}</td>
                     <td><span className="muted">{s.step}.</span> {STEPS.find(x => x.n === s.step)?.label}</td>
                     <td><Badge tone={s.step >= 9 ? 'green' : s.step >= 5 ? 'blue' : 'amber'}>{s.status}</Badge></td>
+                    <td className="mono muted" style={{ fontSize: 10.5, whiteSpace: 'nowrap', lineHeight: 1.35 }}>
+                      {s.obSubmittedAt ? <div title="OB submitted">OB {fmtSubmitted(s.obSubmittedAt)}</div> : null}
+                      {s.layoutSubmittedAt ? <div title="Layout submitted">Layout {fmtSubmitted(s.layoutSubmittedAt)}</div> : null}
+                      {!s.obSubmittedAt && !s.layoutSubmittedAt ? '—' : null}
+                    </td>
                     <td className="right"><span className="btn sm">Details →</span></td>
                   </tr>
                 )
@@ -249,8 +278,8 @@ function SmvEditor({ allStyles, updateStyle }) {
       <div className="grid cols-4" style={{ marginBottom: 12 }}>
         <Stat label="Machine SMV" value={ob.machineSMV} unit="min" accent="#2563eb" />
         <Stat label="Manual SMV" value={ob.manualSMV} unit="min" accent="#0891b2" foot="Helper + Ironman" />
-        <Stat label="Total SMV" value={ob.totalSMV} unit="min" accent="#14303f" />
-        <Stat label="Pitch Time" value={ob.pitchTime} unit="min" foot={`Total SMV ÷ ${ob.opCount} ops (excl. NNVA & QC)`} />
+        <Stat label="Total SMV" value={Number(ob.totalSMV).toFixed(2)} unit="min" accent="#14303f" />
+        <Stat label="Pitch Time" value={Number(ob.pitchTime).toFixed(2)} unit="min" foot={`Total SMV ÷ ${ob.opCount} ops (excl. NNVA & QC)`} />
       </div>
       <div className="grid cols-4" style={{ marginBottom: 14 }}>
         <Stat label="Target @100%" value={ob.target100} unit="pcs/hr" accent="#16a34a" />
@@ -354,11 +383,13 @@ function Row({ k, v }) { return <div className="kv"><span className="k">{k}</spa
 
 function ApprovalModal({ act, photos, onDecide, onClose }) {
   const s = act.s
+  const { ensurePhotos } = useStore()
   const editable = act.type === 'ob'                       // OB approval: let the super admin edit SMV before approving
   const [draftOps, setDraftOps] = useState(() => (s.ops || []).map(o => ({ ...o })))
   const [draftTotal, setDraftTotal] = useState(Number(s.smvAllowance) || 0)
   const liveOps = editable ? applyAllowances(draftOps, draftTotal) : (s.ops || [])
   const ob = s.ops?.length ? computeOB(liveOps, s.manpower) : null
+  useEffect(() => { if (act.type === 'sample') ensurePhotos(s.id) }, [act.type, s.id, ensurePhotos])
   const pics = photos[s.id] || []
   const title = { sample: 'Approve Sample', ob: 'Review & Approve Operation Breakdown', change: 'OB Change Request', verify: 'Verify Line Layout' }[act.type]
   const prev = prevApprovedOps(s)
@@ -367,11 +398,38 @@ function ApprovalModal({ act, photos, onDecide, onClose }) {
   const setBase = (sl, v) => setDraftOps(prev => prev.map(o => o.sl === sl ? { ...o, baseSmv: Math.max(0, Number(v) || 0) } : o))
   const setProc = (sl, v) => setDraftOps(prev => prev.map(o => o.sl === sl ? { ...o, procAllowance: Math.max(0, Number(v) || 0) } : o))
   const resetDraft = () => { setDraftOps((s.ops || []).map(o => ({ ...o, procAllowance: 0 }))); setDraftTotal(0) }
-  const rows = [...draftOps].sort((a, b) => (a.sl || 0) - (b.sl || 0))
-  const baseTotal = round(draftOps.reduce((a, o) => a + baseSmvOf(o), 0), 2)
   const effTotal = round(draftOps.reduce((a, o) => a + effSmv(baseSmvOf(o), o.procAllowance, draftTotal), 0), 2)
-  const edited = editable && (draftTotal !== (Number(s.smvAllowance) || 0) || draftOps.some(o => baseSmvOf(o) !== baseSmvOf((s.ops || []).find(x => x.sl === o.sl) || {}) || (Number(o.procAllowance) || 0) !== (Number(((s.ops || []).find(x => x.sl === o.sl) || {}).procAllowance) || 0)))
+  const edited = editable && (draftOps.length !== (s.ops || []).length || draftTotal !== (Number(s.smvAllowance) || 0) || draftOps.some(o => baseSmvOf(o) !== baseSmvOf((s.ops || []).find(x => x.sl === o.sl) || {}) || (Number(o.procAllowance) || 0) !== (Number(((s.ops || []).find(x => x.sl === o.sl) || {}).procAllowance) || 0)))
   const approve = () => onDecide(act, true, editable ? { ops: applyAllowances(draftOps, draftTotal), smvAllowance: Math.max(0, Number(draftTotal) || 0) } : null)
+
+  // add / remove / reorder operations in the draft — same tools as the OB page
+  const [nnvaSel, setNnvaSel] = useState('')
+  const [splSel, setSplSel] = useState('')
+  const [splPts, setSplPts] = useState(1)
+  const [dragSl, setDragSl] = useState(null)
+  const [overSl, setOverSl] = useState(null)
+  const pushOp = (op) => setDraftOps(prev => [...prev, { ...op, sl: prev.length + 1 }])
+  const addNNVA = (name) => { if (name) pushOp({ name, machine: 'HP', smv: 0, baseSmv: 0, aml: 1, section: 'NNVA', nnva: true }) }
+  const addSpecial = () => {
+    const op = SPECIAL_OPS.find(x => x.name === splSel); if (!op) return
+    const pts = Math.max(1, Number(splPts) || 1), smv = round(pts * op.rate, 2)
+    pushOp({ name: `${op.name} (${pts} pt)`, machine: op.machine, smv, baseSmv: smv, aml: 1, section: 'FINISHING', special: true })
+    setSplSel(''); setSplPts(1)
+  }
+  const addFromLibrary = (row) => {
+    const m = row.machine || 'SNLS'
+    pushOp({ name: row.name, machine: m, smv: row.smv, baseSmv: row.smv, aml: row.aml || 1, section: row.section, manual: m === 'Manual' || m === 'HP', fromLibrary: true })
+  }
+  const removeOp = (sl) => setDraftOps(prev => prev.filter(o => o.sl !== sl).map((o, i) => ({ ...o, sl: i + 1 })))
+  const dropOp = (fromSl, toSl) => {
+    if (fromSl == null || fromSl === toSl) return
+    setDraftOps(prev => {
+      const arr = [...prev]
+      const [moved] = arr.splice(arr.findIndex(o => o.sl === fromSl), 1)
+      arr.splice(arr.findIndex(o => o.sl === toSl), 0, moved)
+      return arr.map((o, k) => ({ ...o, sl: k + 1 }))
+    })
+  }
 
   const full = editable   // OB review takes the whole page
   return (
@@ -395,8 +453,8 @@ function ApprovalModal({ act, photos, onDecide, onClose }) {
               <div className="grid cols-4" style={{ marginBottom: 12 }}>
                 <Stat label="Machine SMV" value={ob.machineSMV} unit="min" accent="#2563eb" />
                 <Stat label="Manual SMV" value={ob.manualSMV} unit="min" accent="#0891b2" foot="Helper + Ironman" />
-                <Stat label="Total SMV" value={ob.totalSMV} unit="min" accent="#14303f" />
-                <Stat label="Pitch Time" value={ob.pitchTime} unit="min" foot={`Total SMV ÷ ${ob.opCount} ops (excl. NNVA & QC)`} />
+                <Stat label="Total SMV" value={Number(ob.totalSMV).toFixed(2)} unit="min" accent="#14303f" />
+                <Stat label="Pitch Time" value={Number(ob.pitchTime).toFixed(2)} unit="min" foot={`Total SMV ÷ ${ob.opCount} ops (excl. NNVA & QC)`} />
               </div>
               <div className="grid cols-4" style={{ marginBottom: 14 }}>
                 <Stat label="Target @100%" value={ob.target100} unit="pcs/hr" accent="#16a34a" />
@@ -413,8 +471,37 @@ function ApprovalModal({ act, photos, onDecide, onClose }) {
 
               {editable ? (
                 <>
+                  {/* Add operations — same tools as the OB page, tucked away so the page stays clean */}
+                  <details className="card" style={{ marginBottom: 12 }}>
+                    <summary style={{ cursor: 'pointer', padding: '12px 16px', fontWeight: 700 }}>➕ Add operation <span className="muted" style={{ fontWeight: 400 }}>· NNVA · special op · OB library</span></summary>
+                    <div className="card-pad" style={{ paddingTop: 0 }}>
+                      <div className="ob-quickadd">
+                        <div className="field" style={{ minWidth: 260, flex: 1, maxWidth: 360 }}>
+                          <label>➕ NNVA process <span className="muted">· necessary non-value-added (SMV 0)</span></label>
+                          <select className="inp" value={nnvaSel} onChange={e => { addNNVA(e.target.value); setNnvaSel('') }}>
+                            <option value="">Select an NNVA process to add…</option>
+                            {NNVA_LIBRARY.map(x => <option key={x} value={x}>{x}</option>)}
+                          </select>
+                        </div>
+                        <div className="field" style={{ minWidth: 320, flex: 1 }}>
+                          <label>➕ Special op <span className="muted">· SMV = points × rate</span></label>
+                          <div className="flex" style={{ gap: 6 }}>
+                            <select className="inp" value={splSel} onChange={e => setSplSel(e.target.value)} style={{ flex: 1 }}>
+                              <option value="">Select special op…</option>
+                              {SPECIAL_OPS.map(x => <option key={x.name} value={x.name}>{x.name} ({x.rate}/pt)</option>)}
+                            </select>
+                            <input className="inp" type="number" min="1" value={splPts} onChange={e => setSplPts(e.target.value)} style={{ width: 64 }} title="Number of points" />
+                            <button className="btn" onClick={addSpecial} disabled={!splSel} style={{ height: 38 }}>+ Add</button>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="ob-quickadd-sep"><span>or pick a value-added process from the library</span></div>
+                      <ObLibraryPicker onAdd={addFromLibrary} existing={draftOps} />
+                    </div>
+                  </details>
+
                   <div className="flex wrap" style={{ gap: 14, alignItems: 'flex-end', margin: '6px 0 10px' }}>
-                    <div className="muted" style={{ fontSize: 12, fontWeight: 700 }}>OPERATION BREAKDOWN · v{s.obVersion || 1} <span style={{ fontWeight: 500 }}>· edit SMV / allowance below, then approve</span></div>
+                    <div className="muted" style={{ fontSize: 12, fontWeight: 700 }}>OPERATION BREAKDOWN · v{s.obVersion || 1} <span style={{ fontWeight: 500 }}>· edit SMV / allowance, add or remove rows, then approve</span></div>
                     <div style={{ flex: 1 }} />
                     <div className="field" style={{ width: 150 }}>
                       <label>Total allowance (%)</label>
@@ -422,38 +509,52 @@ function ApprovalModal({ act, photos, onDecide, onClose }) {
                     </div>
                     <button className="btn" onClick={resetDraft} title="Clear allowances (base SMV kept)">↺ Reset</button>
                   </div>
-                  <div className="table-wrap" style={{ maxHeight: 320, overflow: 'auto' }}>
+                  {/* Same interface as the Operation Breakdown page — SMV & Allowance editable, rows add/remove/reorder */}
+                  <div className="table-wrap" style={{ border: 'none', borderRadius: 0, maxHeight: 440 }}>
                     <table>
-                      <thead><tr>
-                        <th style={{ width: 36 }}>#</th><th>Process</th><th>Machine</th>
-                        <th className="num" style={{ width: 100 }}>Base SMV</th>
-                        <th className="num" style={{ width: 110 }}>Allowance %</th>
-                        <th className="num" style={{ width: 100 }}>Effective</th>
-                      </tr></thead>
+                      <thead><tr><th>#</th><th>Process</th><th>Section</th><th>Machine</th><th className="num">SMV</th><th className="num">Allow %</th><th className="num">TML</th><th className="num">AML</th><th className="num">Target/hr</th><th></th></tr></thead>
                       <tbody>
-                        {rows.map(o => {
-                          const base = baseSmvOf(o), eff = effSmv(base, o.procAllowance, draftTotal), adj = (Number(o.procAllowance) || 0) > 0 || draftTotal > 0
+                        {ob.rows.map(r => {
+                          const base = baseSmvOf(r), eff = Number(r.smv) || 0, adj = (Number(r.procAllowance) || 0) > 0 || draftTotal > 0
                           return (
-                            <tr key={o.sl}>
-                              <td className="muted">{o.sl}</td>
-                              <td>{o.name}{o.nnva ? <span className="muted"> · NNVA</span> : null}{o.qc ? <span className="muted"> · QC</span> : null}</td>
-                              <td><Badge tone="gray">{o.machine}</Badge></td>
-                              <td className="num"><NumInput value={base} onCommit={v => setBase(o.sl, v)} /></td>
-                              <td className="num"><NumInput value={Number(o.procAllowance) || 0} onCommit={v => setProc(o.sl, v)} step={0.5} /></td>
-                              <td className="num mono" style={{ fontWeight: 700, color: adj && eff !== base ? '#2563eb' : undefined }}>{eff.toFixed(2)}</td>
+                            <tr key={r.sl} draggable
+                              onDragStart={() => setDragSl(r.sl)}
+                              onDragOver={e => { if (dragSl != null) { e.preventDefault(); if (overSl !== r.sl) setOverSl(r.sl) } }}
+                              onDragLeave={() => setOverSl(o => (o === r.sl ? null : o))}
+                              onDrop={() => { dropOp(dragSl, r.sl); setDragSl(null); setOverSl(null) }}
+                              onDragEnd={() => { setDragSl(null); setOverSl(null) }}
+                              style={{ cursor: 'grab', opacity: dragSl === r.sl ? 0.4 : 1, boxShadow: overSl === r.sl && dragSl != null && dragSl !== r.sl ? 'inset 0 2px 0 #2563eb' : undefined }}>
+                              <td className="mono">{r.sl}</td>
+                              <td style={{ whiteSpace: 'nowrap' }}>{r.name}{r.nnva ? <span className="muted"> · NNVA</span> : null}{r.qc ? <span className="muted"> · QC</span> : null}</td>
+                              <td><span className="muted" style={{ fontSize: 11.5 }}>{r.section || '—'}</span></td>
+                              <td><Badge tone={r.machine === 'Manual' ? 'gray' : 'blue'}>{r.machine}</Badge></td>
+                              <td className="num">
+                                <NumInput value={base} onCommit={v => setBase(r.sl, v)} />
+                                {adj && eff !== base ? <div className="mono" style={{ fontSize: 11, color: '#2563eb', marginTop: 2 }}>= {eff.toFixed(2)}</div> : null}
+                              </td>
+                              <td className="num"><NumInput value={Number(r.procAllowance) || 0} onCommit={v => setProc(r.sl, v)} step={0.5} /></td>
+                              <td className="num mono" style={{ color: '#2563eb', fontWeight: 600 }}>{r.tml.toFixed(2)}</td>
+                              <td className="num mono">{r.aml}</td>
+                              <td className="num mono" style={{ color: '#16a34a', fontWeight: 600 }}>{r.target}</td>
+                              <td className="right" style={{ whiteSpace: 'nowrap' }}>
+                                <span title="Drag to reorder" style={{ cursor: 'grab', color: '#94a3b8', fontSize: 15, marginRight: 8, userSelect: 'none' }}>⠿</span>
+                                <button className="btn sm" onClick={() => removeOp(r.sl)} title="Remove">×</button>
+                              </td>
                             </tr>
                           )
                         })}
-                        <tr style={{ background: '#f1f5f9', fontWeight: 800 }}>
-                          <td></td><td>TOTAL SMV</td><td></td>
-                          <td className="num mono">{baseTotal.toFixed(2)}</td>
-                          <td className="num muted">{draftTotal > 0 ? `+${draftTotal}%` : ''}</td>
-                          <td className="num mono" style={{ color: '#2563eb' }}>{effTotal.toFixed(2)}</td>
-                        </tr>
                       </tbody>
+                      <tfoot>
+                        <tr style={{ fontWeight: 800, borderTop: '2px solid var(--line)', background: '#f8fafc' }}>
+                          <td colSpan={4} className="right">TOTAL</td>
+                          <td className="num mono" style={{ color: '#14303f' }}>{effTotal.toFixed(2)}{draftTotal > 0 ? <span className="muted" style={{ fontWeight: 500 }}> (+{draftTotal}%)</span> : null}</td>
+                          <td></td><td></td>
+                          <td className="num mono" title="Total Manpower = Σ AML">{ob.rows.reduce((a, r) => a + (Number(r.aml) || 0), 0)}</td>
+                          <td></td><td></td>
+                        </tr>
+                      </tfoot>
                     </table>
                   </div>
-                  <Note tone="blue">Edit any base SMV or add a process / total allowance, then <b>Approve</b>. Your changes are saved with the approval and sync to every dashboard.</Note>
                 </>
               ) : (
                 <>
@@ -462,10 +563,10 @@ function ApprovalModal({ act, photos, onDecide, onClose }) {
                 </>
               )}
               {(s.obHistory || []).length ? (
-                <div style={{ marginTop: 14 }}>
-                  <div className="muted" style={{ fontSize: 12, fontWeight: 700, margin: '4px 0 8px' }}>VERSION HISTORY</div>
-                  <ObVersionList style={s} />
-                </div>
+                <details style={{ marginTop: 16 }}>
+                  <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#64748b', letterSpacing: '.02em' }}>VERSION HISTORY ({(s.obHistory || []).length})</summary>
+                  <div style={{ marginTop: 10 }}><ObVersionList style={s} /></div>
+                </details>
               ) : null}
             </>) : null}
           {act.type === 'verify' ? (
@@ -473,7 +574,7 @@ function ApprovalModal({ act, photos, onDecide, onClose }) {
               <div className="grid cols-3" style={{ marginBottom: 12 }}>
                 <Stat label="Line" value={s.layoutLine ? s.layoutLine.name : '—'} foot={s.layoutLine ? `${s.layoutLine.shape}-Shape · ${s.layoutLine.machines} machines` : ''} />
                 <Stat label="Machines used" value={Object.keys(s.machineOps || {}).length} />
-                <Stat label="Total SMV" value={ob ? ob.totalSMV : '—'} unit="min" />
+                <Stat label="Total SMV" value={ob ? Number(ob.totalSMV).toFixed(2) : '—'} unit="min" />
               </div>
               <MachineLayoutView style={s} maxHeight={360} />
             </>) : null}
@@ -502,7 +603,7 @@ function LineLayoutModal({ s, onClose }) {
                 <Stat label="Shape" value={`${s.layoutLine.shape}-Shape`} />
                 <Stat label="Machines used" value={`${used} / ${s.layoutLine.machines}`} />
                 <Stat label="Processes" value={(s.ops || []).length} />
-                <Stat label="Total SMV" value={ob ? ob.totalSMV : '—'} unit="min" accent="#2563eb" />
+                <Stat label="Total SMV" value={ob ? Number(ob.totalSMV).toFixed(2) : '—'} unit="min" accent="#2563eb" />
               </div>
               <MachineLayoutView style={s} maxHeight={520} />
             </>
@@ -514,7 +615,9 @@ function LineLayoutModal({ s, onClose }) {
 }
 
 function StyleDetailModal({ s, photos, onClose }) {
+  const { ensurePhotos } = useStore()
   const ob = s.ops?.length ? computeOB(s.ops, s.manpower) : null
+  useEffect(() => { ensurePhotos(s.id) }, [s.id, ensurePhotos])
   const pics = photos[s.id] || []
   const ls = linesOf(s)
   const placedCount = new Set(Object.values(s.machineOps || {}).flat()).size
@@ -535,7 +638,7 @@ function StyleDetailModal({ s, photos, onClose }) {
             <div>
               <div className="muted" style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>STATUS</div>
               <Row k="Current Step" v={`${s.step} · ${stepLabel}`} />
-              <Row k="Sample" v={(s.photos?.length || s.sampleApproved) ? <Badge tone="green">Collected</Badge> : <Badge tone="gray">—</Badge>} />
+              <Row k="Sample" v={(s.photoCount || s.sampleApproved) ? <Badge tone="green">Collected</Badge> : <Badge tone="gray">—</Badge>} />
               <Row k="OB" v={s.obApproved ? <Badge tone="green">Approved v{s.obVersion || 1}</Badge> : <Badge tone="amber">Draft v{s.obVersion || 1}</Badge>} />
               <Row k="Approved By" v={s.approvedBy || '—'} />
               <Row k="Change Request" v={s.changeRequest ? <Badge tone={s.changeRequest.status === 'approved' ? 'green' : s.changeRequest.status === 'rejected' ? 'red' : 'amber'}>{s.changeRequest.status}</Badge> : '—'} />

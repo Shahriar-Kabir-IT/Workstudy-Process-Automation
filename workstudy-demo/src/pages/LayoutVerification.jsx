@@ -24,6 +24,7 @@ export default function LayoutVerification({ style }) {
           <KV k="Line" v={style.layoutLine ? `${style.layoutLine.name} · ${style.layoutLine.machines} machines` : <span className="muted">not assigned</span>} />
           <KV k="Line Shape" v={style.layoutLine ? <Badge tone={style.layoutLine.shape === 'U' ? 'green' : 'violet'}>{style.layoutLine.shape}-Shape</Badge> : <span className="muted">—</span>} />
           <KV k="Status" v={style.layoutVerified ? <Badge tone="green">Verified ✓</Badge> : <Badge tone="amber">Pending</Badge>} />
+          <KV k="Submitted" v={style.layoutSubmittedAt ? new Date(style.layoutSubmittedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : <span className="muted">—</span>} />
           <div style={{ marginTop: 14 }}>
             {canVerify ? (
               <div className="flex">
