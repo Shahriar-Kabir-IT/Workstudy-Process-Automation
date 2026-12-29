@@ -20,8 +20,17 @@ export default function LineLayout({ style }) {
   const ops = style.ops || []
   const groups = floorsForFactory(style.factory)        // [{name:'U-Shape', lines:[{no,shape,machines}]}, ...]
 
-  const [line, setLine] = useState(() => style.layoutLine || null)
-  const [mops, setMops] = useState(() => style.machineOps || {})   // { machineNo: [sl,...] }
+  // ---- layout VERSIONS (v1 / v2 / v3 …) — each keeps its own line + placement.
+  // The ACTIVE version is mirrored to style.layoutLine / machineOps so Layout Verification,
+  // Cycle Time and the dashboards keep reading the active layout unchanged.
+  const initVersions = (st) => (Array.isArray(st.layoutVersions) && st.layoutVersions.length)
+    ? st.layoutVersions
+    : [{ v: 1, line: st.layoutLine || null, machineOps: st.machineOps || {} }]
+  const [versions, setVersions] = useState(() => initVersions(style))
+  const [activeV, setActiveV] = useState(() => style.activeVersion || initVersions(style)[0].v)
+  const active = versions.find(v => v.v === activeV) || versions[0]
+  const line = active.line
+  const mops = active.machineOps
   const [drag, setDrag] = useState(null)
   const [over, setOver] = useState(null)
   const [picked, setPicked] = useState(null)   // click-to-place: sl currently held
@@ -50,11 +59,22 @@ export default function LineLayout({ style }) {
   allStyles.filter(s => s.factory === style.factory && s.id !== style.id)
     .forEach(s => linesOf(s).forEach(l => { taken[l.no] = s }))
 
-  const persist = (nextLine, nextMops) => updateStyle(style.id, {
-    layoutLine: nextLine, machineOps: nextMops, status: 'Line Layout',
-    lines: nextLine ? [{ no: nextLine.name, shape: nextLine.shape, machines: nextLine.machines }] : [],
-    line: nextLine?.name ?? null, lineShape: nextLine?.shape ?? null,
-  })
+  // persist the whole versions array + mirror the active version to the top-level layout fields
+  const commit = (nextVersions, nextActiveV = activeV) => {
+    const act = nextVersions.find(v => v.v === nextActiveV) || nextVersions[0]
+    const l = act?.line || null, m = act?.machineOps || {}
+    setVersions(nextVersions); setActiveV(nextActiveV)
+    updateStyle(style.id, {
+      layoutVersions: nextVersions, activeVersion: nextActiveV,
+      layoutLine: l, machineOps: m, status: 'Line Layout',
+      lines: l ? [{ no: l.name, shape: l.shape, machines: l.machines }] : [],
+      line: l?.name ?? null, lineShape: l?.shape ?? null,
+    })
+  }
+  const setActive = (patch) => commit(versions.map(v => (v.v === activeV ? { ...v, ...patch } : v)))
+  const addVersion = () => { if (locked) return; const nv = Math.max(0, ...versions.map(v => v.v)) + 1; commit([...versions, { v: nv, line: null, machineOps: {} }], nv) }
+  const deleteVersion = () => { if (locked || versions.length <= 1) return; if (typeof window !== 'undefined' && !window.confirm(`Delete layout version v${activeV}? This cannot be undone.`)) return; const rem = versions.filter(v => v.v !== activeV); commit(rem, rem[0].v) }
+  const switchVersion = (v) => { if (v !== activeV) commit(versions, v) }
 
   const selectLine = (l) => {
     if (locked) return                                   // don't switch lines on a locked layout
@@ -71,13 +91,13 @@ export default function LineLayout({ style }) {
     // keep every placement that still fits within the new line's machine count
     const nm = {}
     Object.entries(mops).forEach(([m, list]) => { if (Number(m) <= nl.machines && list?.length) nm[m] = list })
-    setLine(nl); setMops(nm); persist(nl, nm)
+    setActive({ line: nl, machineOps: nm })
   }
 
   const setMachine = (m, list) => {
     const next = { ...mops }
     if (list && list.length) next[m] = list; else delete next[m]
-    setMops(next); updateStyle(style.id, { machineOps: next })
+    setActive({ machineOps: next })
   }
   const addToMachine = (sl, m) => { const cur = mops[m] || []; if (!cur.includes(sl)) setMachine(m, [...cur, sl]) }
   const removeFromMachine = (sl, m) => setMachine(m, (mops[m] || []).filter(x => x !== sl))
@@ -382,6 +402,26 @@ export default function LineLayout({ style }) {
 
       {obPending ? <Note tone="">🔒 An OB change request is <b>pending approval</b> — the layout is read-only and stays on the last approved OB until the change is approved.</Note> : null}
       {line && !allPlaced ? <Note tone="">⚠️ {placed}/{ops.length} processes placed — place <b>all processes</b> before moving to Layout Verification.</Note> : null}
+
+      {/* layout versions (v1 / v2 / v3 …) */}
+      <div className="card no-print" style={{ marginBottom: 14 }}>
+        <div className="card-pad flex wrap" style={{ gap: 8, alignItems: 'center', rowGap: 8 }}>
+          <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>🗂️ Layout versions</span>
+          {versions.map(v => {
+            const stations = Object.keys(v.machineOps || {}).filter(m => (v.machineOps[m] || []).length).length
+            return (
+              <button key={v.v} className="btn sm" onClick={() => switchVersion(v.v)}
+                style={v.v === activeV ? { background: '#387090', color: '#fff', borderColor: '#387090' } : {}}
+                title={v.line ? `Line ${v.line.name} · ${v.line.shape}-Shape · ${stations} stations placed` : 'empty — no line selected yet'}>
+                v{v.v}{v.v === activeV ? ' ✓' : ''} <span style={{ opacity: .7, fontWeight: 400 }}>· {v.line ? v.line.name : 'empty'}</span>
+              </button>
+            )
+          })}
+          {!locked ? <button className="btn sm" onClick={addVersion} title="Add another line-layout version for this OB">+ Add version</button> : null}
+          {!locked && versions.length > 1 ? <button className="btn sm" style={{ color: '#dc2626' }} onClick={deleteVersion} title="Delete the active version">🗑 Delete v{activeV}</button> : null}
+          <span className="hint" style={{ marginLeft: 'auto' }}>The <b>active</b> version (✓) is the one used for Layout Verification &amp; Cycle Time.</span>
+        </div>
+      </div>
 
       {/* STEP 1 — pick ONE line */}
       <div className="card no-print">
