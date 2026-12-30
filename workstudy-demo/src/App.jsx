@@ -4,6 +4,7 @@ import { StepSidebar, Topbar } from './components/Shell.jsx'
 
 import Login from './pages/Login.jsx'
 import ChangePasswordScreen from './pages/ChangePassword.jsx'
+import ObApproverQueue from './pages/ObApproverQueue.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import AdminLayout from './pages/AdminDashboard.jsx'
 import NewOrder from './pages/NewOrder.jsx'
@@ -61,6 +62,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Navigate to="/dashboard" />} />
       <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/approvals" element={user.role === 'OB_APPROVER' ? <ObApproverQueue /> : <Navigate to="/dashboard" />} />
       <Route path="/admin/:section" element={user.role === 'ADMIN' ? <AdminLayout /> : <Navigate to="/dashboard" />} />
       <Route path="/admin" element={<Navigate to="/admin/overview" />} />
       <Route path="/sysadmin/:section" element={['SYSADMIN', 'ADMIN'].includes(user.role) ? <SysAdminLayout /> : <Navigate to="/dashboard" />} />

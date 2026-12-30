@@ -12,6 +12,7 @@ export default function Dashboard() {
   const nav = useNavigate()
   if (user.role === 'SYSADMIN') return <Navigate to="/sysadmin/system" />
   if (user.role === 'ADMIN') return <Navigate to="/admin/overview" />
+  if (user.role === 'OB_APPROVER') return <Navigate to="/approvals" />   // focused OB-approval landing
   const styles = stylesForUser(user)
   const fac = getFactory(user.factory)
   const [q, setQ] = useState('')
