@@ -130,15 +130,15 @@ function Approvals({ actions, onOpen }) {
         </div>
         <div className="table-wrap" style={{ border: 'none', borderRadius: 0 }}>
           <table>
-            <thead><tr><th>Style</th><th>Factory</th><th>Action needed</th><th>Submitted</th><th></th></tr></thead>
+            <thead><tr><th>Style</th><th>Submission Date</th><th>Factory</th><th>Action needed</th><th></th></tr></thead>
             <tbody>
               {rows.length === 0 ? <tr><td colSpan={5}><div className="center muted" style={{ padding: '34px 0' }}>{needle ? 'No matching approvals.' : 'Nothing pending 🎉'}</div></td></tr> : null}
               {rows.map((a, i) => (
                 <tr key={i} style={{ cursor: 'pointer' }} onClick={() => onOpen(a)}>
                   <td><b>{a.s.styleNo}</b> · {a.s.item}</td>
+                  <td className="mono muted" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }} title={a.type === 'verify' ? 'Layout submitted for verification' : 'OB submitted for approval'}>{fmtSubmitted(a.type === 'verify' ? a.s.layoutSubmittedAt : a.s.obSubmittedAt)}</td>
                   <td><Badge tone="gray">{a.s.factory}</Badge></td>
                   <td><Badge tone={a.tone}>{a.label}</Badge></td>
-                  <td className="mono muted" style={{ fontSize: 11, whiteSpace: 'nowrap' }} title={a.type === 'verify' ? 'Layout submitted for verification' : 'OB submitted for approval'}>{fmtSubmitted(a.type === 'verify' ? a.s.layoutSubmittedAt : a.s.obSubmittedAt)}</td>
                   <td className="right"><span className="btn sm">Review →</span></td>
                 </tr>
               ))}
