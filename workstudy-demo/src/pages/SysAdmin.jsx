@@ -13,7 +13,7 @@ const fmtUptime = (s) => {
   if (d) return `${d}d ${h}h`; if (h) return `${h}h ${m}m`; if (m) return `${m}m ${sec}s`; return `${sec}s`
 }
 const barColor = (pct) => (pct >= 85 ? '#ef4444' : pct >= 70 ? '#f59e0b' : '#3b82f6')
-const roleTone = (role) => ({ ADMIN: 'red', SYSADMIN: 'violet', WSE: 'blue', SR_WSE: 'cyan', ASST_MGR_CENTRAL: 'violet', SR_MGR: 'green' }[role] || 'gray')
+const roleTone = (role) => ({ ADMIN: 'red', SYSADMIN: 'violet', WSE: 'blue', SR_WSE: 'cyan', OB_APPROVER: 'violet', ASST_MGR_CENTRAL: 'violet', SR_MGR: 'green' }[role] || 'gray')
 
 /* ---------- audit-trail formatting ---------- */
 const AUDIT_EVENT = { login: 'Sign-in', logout: 'Sign-out', 'user.create': 'User created', 'user.update': 'User updated', 'user.delete': 'User deleted', 'style.create': 'Style created' }

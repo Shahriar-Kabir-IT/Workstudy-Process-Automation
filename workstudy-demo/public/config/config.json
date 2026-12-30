@@ -86,11 +86,13 @@
     "obPrepare": [
       "WSE",
       "SR_WSE",
+      "OB_APPROVER",
       "ADMIN"
     ],
     "sampleManage": [
       "WSE",
-      "SR_WSE"
+      "SR_WSE",
+      "OB_APPROVER"
     ],
     "sampleDecide": [
       "WSE",
@@ -99,10 +101,12 @@
       "ADMIN"
     ],
     "obApprove": [
+      "OB_APPROVER",
       "ASST_MGR_CENTRAL",
       "ADMIN"
     ],
     "obReject": [
+      "OB_APPROVER",
       "ASST_MGR_CENTRAL",
       "ADMIN"
     ],

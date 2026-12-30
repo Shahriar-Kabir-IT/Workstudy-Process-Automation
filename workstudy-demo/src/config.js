@@ -64,11 +64,11 @@ export const DEFAULTS = {
 
   // ---- RBAC: which roles may do each action (add/remove roles freely) ----
   permissions: {
-    obPrepare: ['WSE', 'SR_WSE', 'ADMIN'],        // may add/edit operations & build the OB (ADMIN: SMV editor)
-    sampleManage: ['WSE', 'SR_WSE'],              // may upload / manage sample photos
+    obPrepare: ['WSE', 'SR_WSE', 'OB_APPROVER', 'ADMIN'],        // may add/edit operations & build the OB (ADMIN: SMV editor)
+    sampleManage: ['WSE', 'SR_WSE', 'OB_APPROVER'],              // may upload / manage sample photos
     sampleDecide: ['WSE', 'SR_WSE', 'ASST_MGR_CENTRAL', 'ADMIN'],
-    obApprove: ['ASST_MGR_CENTRAL', 'ADMIN'],
-    obReject: ['ASST_MGR_CENTRAL', 'ADMIN'],
+    obApprove: ['OB_APPROVER', 'ASST_MGR_CENTRAL', 'ADMIN'],
+    obReject: ['OB_APPROVER', 'ASST_MGR_CENTRAL', 'ADMIN'],
     layoutVerify: ['SR_WSE', 'SR_MGR', 'ASST_MGR_CENTRAL', 'ADMIN'],
     changeRequest: ['WSE', 'SR_WSE'],
     changeDecide: ['ASST_MGR_CENTRAL', 'ADMIN'],
