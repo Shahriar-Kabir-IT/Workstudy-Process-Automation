@@ -37,11 +37,28 @@ export function MachineLayoutView({ style, maxHeight = 480 }) {
     )
   }
 
-  const grid = (from, to, cols) => (
-    <div className="grid" style={{ gridTemplateColumns: cols ? `repeat(${cols},minmax(0,1fr))` : 'repeat(auto-fill,minmax(90px,1fr))', gap: 5, alignContent: 'start' }}>
-      {Array.from({ length: to - from + 1 }, (_, i) => station(from + i))}
-    </div>
-  )
+  // W1 starts at the BOTTOM (matching the Line Layout editor & print): lowest pair on the last row, going up.
+  const grid = (from, to, cols) => {
+    const total = to - from + 1
+    const c = cols || 1
+    const seq = []
+    if (cols) {
+      const rowsN = Math.ceil(total / c)
+      for (let r = rowsN - 1; r >= 0; r--) {          // top row = highest numbers, bottom row = W1,W2
+        for (let col = 0; col < c; col++) {
+          const idx = r * c + col
+          seq.push(idx < total ? from + idx : null)
+        }
+      }
+    } else {
+      for (let i = 0; i < total; i++) seq.push(from + i)
+    }
+    return (
+      <div className="grid" style={{ gridTemplateColumns: cols ? `repeat(${cols},minmax(0,1fr))` : 'repeat(auto-fill,minmax(90px,1fr))', gap: 5, alignContent: 'start' }}>
+        {seq.map((m, k) => m == null ? <div key={'e' + k} /> : station(m))}
+      </div>
+    )
+  }
 
   const N = line.machines
   const body = line.shape === 'U'
