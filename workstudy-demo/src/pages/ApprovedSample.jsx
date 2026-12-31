@@ -18,17 +18,43 @@ export default function ApprovedSample({ style }) {
   // sample pictures need no approval — collecting them advances the flow directly
   const proceed = () => { updateStyle(style.id, { sampleApproved: true, step: Math.max(style.step, 3) }); nav(`/style/${style.id}/ob`) }
 
+  // Downscale + compress in the browser so each photo is a few hundred KB, not several MB.
+  // Full-res base64 images blew past the upload size limit (photos vanished after the 2nd).
+  const compressImage = (file, maxDim = 1600, quality = 0.82) => new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = reject
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = reject
+      img.onload = () => {
+        let { width, height } = img
+        if (width > maxDim || height > maxDim) {
+          const scale = maxDim / Math.max(width, height)
+          width = Math.round(width * scale); height = Math.round(height * scale)
+        }
+        try {
+          const canvas = document.createElement('canvas')
+          canvas.width = width; canvas.height = height
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height)
+          resolve(canvas.toDataURL('image/jpeg', quality))
+        } catch { resolve(reader.result) }   // fallback: store original if canvas fails
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+
   const onFiles = (files) => {
     setErr('')
     if (!files || !files.length) return
     const arr = Array.from(files)
     const bad = arr.find(f => !f.type.startsWith('image/'))
     if (bad) { setErr('Only image files are allowed (JPG, PNG, …).'); return }
-    const big = arr.find(f => f.size > 6 * 1024 * 1024)
-    if (big) { setErr('Each image must be under 6 MB.'); return }
-    Promise.all(arr.map(f => new Promise(res => {
-      const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f)
-    }))).then(urls => addPhotos(style.id, urls))
+    const big = arr.find(f => f.size > 25 * 1024 * 1024)
+    if (big) { setErr('Each image must be under 25 MB.'); return }
+    Promise.all(arr.map(f => compressImage(f)))
+      .then(urls => addPhotos(style.id, urls))
+      .catch(() => setErr('Could not process one of the images — please try a different file.'))
   }
 
   return (
@@ -55,7 +81,7 @@ export default function ApprovedSample({ style }) {
                   <div>
                     <div style={{ fontSize: 32 }}>📷⬆️</div>
                     <div style={{ fontWeight: 600, marginTop: 6, color: '#334155' }}>Click to upload sample photos</div>
-                    <div style={{ fontSize: 12, marginTop: 2 }}>select multiple · or drag &amp; drop (JPG / PNG, up to 6 MB each)</div>
+                    <div style={{ fontSize: 12, marginTop: 2 }}>select multiple · or drag &amp; drop (JPG / PNG) — images are compressed automatically</div>
                   </div>
                 </div>
               ) : <div style={{ height: 160, borderRadius: 10, background: '#f8fafc', display: 'grid', placeItems: 'center', color: '#94a3b8' }}>No sample photos uploaded yet</div>
