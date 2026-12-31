@@ -87,7 +87,6 @@ export default function NewOrder() {
                   <select className="inp" value={f.category} onChange={e => set('category', e.target.value)}>{cats.map(c => <option key={c}>{c}</option>)}</select>
                 </div>
                 <div className="field"><label>Order Quantity (pcs)</label><input className="inp" type="number" value={f.order} onChange={e => set('order', e.target.value)} /></div>
-                <div className="field"><label>Planned Manpower</label><input className="inp" type="number" value={f.manpower} onChange={e => set('manpower', e.target.value)} /></div>
               </div>
             </Card>
 
