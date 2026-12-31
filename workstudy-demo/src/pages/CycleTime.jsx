@@ -14,6 +14,8 @@ const ROUNDS = [
   { n: 5, label: '5th · Re-Balance', when: 'Volume' },
 ]
 const avgOf = (reads) => { const r = (reads || []).map(Number).filter(x => x > 0); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0 }
+// show every time/decimal value with exactly 2 digits after the point ('—' when empty/zero)
+const f2 = (n) => n && isFinite(Number(n)) ? Number(n).toFixed(2) : '—'
 
 // self-contained running timer — re-renders only itself (so the table doesn't blink)
 function RunSecs({ start }) {
@@ -237,8 +239,8 @@ export default function CycleTime({ style }) {
     const hdr = (pairs) => pairs.map(([k, v]) => `<tr><td class="k">${k}</td><td class="c">:</td><td class="v">${v ?? ''}</td></tr>`).join('')
     const left = hdr([['Date', H.date || ''], ['Style', style.styleNo], ['Buyer', style.buyer], ['Observer', H.observer || user.name]])
     const mid = hdr([['Factory', style.factory], ['Section', H.section || 'SEWING'], ['Line', line.name], ['Item', style.item]])
-    const mc = hdr([['Total Obs Time', totalTime], ['Total M/c Cont. Time', macTime], ['Total Non-M/c Cont. Time', nonMacTime], ['Graph #', H.graph || `BALANCING-0${roundN}`]])
-    const sum = [['Total Time', totalTime], ['Bpt', b], ['UCL', U], ['LCL', L], ['Workers', workers], ['Worker Potential /hr', potential], ['Worker Potential /10hr', potential * 10], ['Current Pcs/hr', currentPcs || '—'], ['Worker Perf %', perf + '%'], ['Productivity Gap %', gap + '%'], ['Planned Peak E %', peakEff + '%'], ['Planned Current E %', currentEff + '%']]
+    const mc = hdr([['Total Obs Time', f2(totalTime)], ['Total M/c Cont. Time', Number(macTime || 0).toFixed(2)], ['Total Non-M/c Cont. Time', Number(nonMacTime || 0).toFixed(2)], ['Graph #', H.graph || `BALANCING-0${roundN}`]])
+    const sum = [['Total Time', f2(totalTime)], ['Bpt', f2(b)], ['UCL', f2(U)], ['LCL', f2(L)], ['Workers', workers], ['Worker Potential /hr', potential], ['Worker Potential /10hr', potential * 10], ['Current Pcs/hr', currentPcs || '—'], ['Worker Perf %', f2(perf) + '%'], ['Productivity Gap %', f2(gap) + '%'], ['Planned Peak E %', f2(peakEff) + '%'], ['Planned Current E %', f2(currentEff) + '%']]
     const sumHtml = sum.map(([k, v]) => `<div class="s"><span>${k}</span><b>${v}</b></div>`).join('')
     const css = `@page{size:A4 landscape;margin:8mm}body{margin:0;background:#fff;color:#14303f;font-family:Arial,Helvetica,sans-serif;font-size:10px}.no-print{display:none!important}
       .ct-title{text-align:center;margin-bottom:8px}.ct-title h1{margin:0;font-size:18px}.ct-title h2{margin:2px 0 0;font-size:13px;color:#334155}
@@ -299,24 +301,24 @@ export default function CycleTime({ style }) {
         <Field k="Observer"><input className="inp ct-in" value={H.observer ?? user.name} onChange={e => setH('observer', e.target.value)} /></Field>
         <Field k="Date"><input className="inp ct-in" type="date" value={H.date ?? ''} onChange={e => setH('date', e.target.value)} /></Field>
         <Field k="Graph #"><input className="inp ct-in" value={H.graph ?? `BALANCING-0${roundN}`} onChange={e => setH('graph', e.target.value)} /></Field>
-        <Field k="Total M/c Cont. Time"><b className="mono" style={{ color: '#2563eb' }}>{macTime}</b> <span className="muted">min (auto)</span></Field>
-        <Field k="Total Non-M/c Cont. Time"><b className="mono" style={{ color: '#0891b2' }}>{nonMacTime}</b> <span className="muted">min (auto)</span></Field>
+        <Field k="Total M/c Cont. Time"><b className="mono" style={{ color: '#2563eb' }}>{Number(macTime || 0).toFixed(2)}</b> <span className="muted">min (auto)</span></Field>
+        <Field k="Total Non-M/c Cont. Time"><b className="mono" style={{ color: '#0891b2' }}>{Number(nonMacTime || 0).toFixed(2)}</b> <span className="muted">min (auto)</span></Field>
       </div>
 
       {/* summary */}
       <div className="card card-pad mt ct-sum">
-        <div><div className="ct-n" style={{ color: '#2563eb' }}>{totalTime || '—'}</div><div className="ct-l">Total Time (min)</div></div>
-        <div><div className="ct-n">{b || '—'}</div><div className="ct-l">Bpt</div></div>
-        <div><div className="ct-n" style={{ fontSize: 15 }}>{U || '—'} / {L || '—'}</div><div className="ct-l">UCL / LCL</div></div>
+        <div><div className="ct-n" style={{ color: '#2563eb' }}>{f2(totalTime)}</div><div className="ct-l">Total Time (min)</div></div>
+        <div><div className="ct-n">{f2(b)}</div><div className="ct-l">Bpt</div></div>
+        <div><div className="ct-n" style={{ fontSize: 15 }}>{f2(U)} / {f2(L)}</div><div className="ct-l">UCL / LCL</div></div>
         <div><div className="ct-n">{workers}</div><div className="ct-l">Workers</div></div>
         <div><div className="ct-n" style={{ color: '#0891b2' }}>{potential || '—'}</div><div className="ct-l">Potential pcs/hr</div></div>
         <div><div className="ct-n" style={{ color: '#0891b2' }}>{potential ? (potential * 10).toLocaleString() : '—'}</div><div className="ct-l">Potential /10hr</div></div>
         <div><div className="ct-l" style={{ marginBottom: 2 }}>Current pcs/hr</div><input className="inp" type="number" value={study.currentPcs} onChange={e => patch({ currentPcs: e.target.value })} style={{ width: 80, height: 30 }} /></div>
         <div><div className="ct-l" style={{ marginBottom: 2 }}>Planned pcs/hr</div><input className="inp" type="number" value={study.plannedPcs !== '' && study.plannedPcs != null ? study.plannedPcs : defaultPlanned} onChange={e => patch({ plannedPcs: e.target.value })} style={{ width: 80, height: 30 }} /></div>
-        <div><div className="ct-n" style={{ color: '#16a34a' }}>{perf || '—'}%</div><div className="ct-l">Worker Perf.</div></div>
-        <div><div className="ct-n" style={{ color: '#d97706' }}>{gap || '—'}%</div><div className="ct-l">Productivity Gap</div></div>
-        <div><div className="ct-n" style={{ color: '#7c3aed' }}>{peakEff || '—'}%</div><div className="ct-l">Planned Peak Eff.</div></div>
-        <div><div className="ct-n" style={{ color: '#7c3aed' }}>{currentEff || '—'}%</div><div className="ct-l">Planned Current Eff.</div></div>
+        <div><div className="ct-n" style={{ color: '#16a34a' }}>{f2(perf)}%</div><div className="ct-l">Worker Perf.</div></div>
+        <div><div className="ct-n" style={{ color: '#d97706' }}>{f2(gap)}%</div><div className="ct-l">Productivity Gap</div></div>
+        <div><div className="ct-n" style={{ color: '#7c3aed' }}>{f2(peakEff)}%</div><div className="ct-l">Planned Peak Eff.</div></div>
+        <div><div className="ct-n" style={{ color: '#7c3aed' }}>{f2(currentEff)}%</div><div className="ct-l">Planned Current Eff.</div></div>
       </div>
 
       {/* balancing chart */}
@@ -371,7 +373,7 @@ export default function CycleTime({ style }) {
                     {[0, 1, 2, 3, 4].map(i => (
                       <td key={i} className="num">
                         {Number(reads[i]) > 0
-                          ? <span className="ct-read-done">{reads[i]}<button className="ct-read-x" title="Delete this cycle — you'll re-measure it" onClick={() => clearRead(st.key, i)}>✕</button></span>
+                          ? <span className="ct-read-done">{Number(reads[i]).toFixed(2)}<button className="ct-read-x" title="Delete this cycle — you'll re-measure it" onClick={() => clearRead(st.key, i)}>✕</button></span>
                           : <input className="inp ct-read" type="number" step="0.01" disabled={seqLocked} value={reads[i] ?? ''} onChange={e => setRead(st.key, i, e.target.value)} />}
                       </td>
                     ))}
@@ -379,7 +381,7 @@ export default function CycleTime({ style }) {
                       const ag = blockAgg(idx, machineSpan[idx])
                       const win = ag.avg > 0 && pitch > 0 && ag.avg <= pitch + pBand && ag.avg >= pitch - pBand
                       return (<>
-                        <td className="num mono" rowSpan={machineSpan[idx]} style={{ fontWeight: 700, verticalAlign: 'middle' }}>{ag.avg || '—'}</td>
+                        <td className="num mono" rowSpan={machineSpan[idx]} style={{ fontWeight: 700, verticalAlign: 'middle' }}>{f2(ag.avg)}</td>
                         <td className="num mono" rowSpan={machineSpan[idx]} style={{ color: '#16a34a', fontWeight: 600, verticalAlign: 'middle' }}>{ag.cap || '—'}</td>
                         <td rowSpan={machineSpan[idx]} style={{ verticalAlign: 'middle' }}>{ag.avg <= 0 ? <span className="muted">—</span> : !pitch ? '—' : win ? <Badge tone="green">In control</Badge> : ag.avg > pitch + pBand ? <Badge tone="red">Bottleneck</Badge> : <Badge tone="blue">Fast</Badge>}</td>
                       </>)

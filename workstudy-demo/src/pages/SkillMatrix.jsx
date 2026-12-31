@@ -186,7 +186,7 @@ export default function SkillMatrix({ style }) {
                   <div>
                     <div className="ct-l">⭐ Most efficient process</div>
                     <div style={{ fontSize: 17, fontWeight: 700, margin: '2px 0' }}>{bestProc.name}</div>
-                    <div className="muted" style={{ fontSize: 12.5 }}>{bestProc.machine} · SMV <b>{bestProc.smv != null ? Number(bestProc.smv).toFixed(2) : '—'}</b> · best cycle <b>{bestProc.bestCycle} min</b> · done {bestProc.times}×</div>
+                    <div className="muted" style={{ fontSize: 12.5 }}>{bestProc.machine} · SMV <b>{bestProc.smv != null ? Number(bestProc.smv).toFixed(2) : '—'}</b> · best cycle <b>{bestProc.bestCycle != null ? Number(bestProc.bestCycle).toFixed(2) : '—'} min</b> · done {bestProc.times}×</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: 30, fontWeight: 800, color: effColor(bestProc.avgEff) }}>{bestProc.avgEff}%</div>
@@ -209,7 +209,7 @@ export default function SkillMatrix({ style }) {
                             <td><Badge tone="blue">{p.machine}</Badge></td>
                             <td className="num mono">{p.times}</td>
                             <td className="num mono muted">{p.smv != null ? Number(p.smv).toFixed(2) : '—'}</td>
-                            <td className="num mono">{p.bestCycle ?? '—'}</td>
+                            <td className="num mono">{p.bestCycle != null ? Number(p.bestCycle).toFixed(2) : '—'}</td>
                             <td className="num mono" style={{ fontWeight: 700, color: effColor(p.avgEff) }}>{p.avgEff != null ? p.avgEff + '%' : '—'}</td>
                             <td className="num mono" style={{ color: effColor(p.bestEff) }}>{p.bestEff != null ? p.bestEff + '%' : '—'}</td>
                             <td className="muted mono" style={{ fontSize: 11 }}>{p.lastDate || '—'}</td>
@@ -243,7 +243,7 @@ export default function SkillMatrix({ style }) {
                           <td><span style={{ fontSize: 11.5 }}>{r.name}</span></td>
                           <td><Badge tone="blue">{r.machine}</Badge></td>
                           <td className="num mono">{r.smv ? Number(r.smv).toFixed(2) : '—'}</td>
-                          <td className="num mono">{r.avg}</td>
+                          <td className="num mono">{r.avg != null ? Number(r.avg).toFixed(2) : '—'}</td>
                           <td className="num mono" style={{ color: '#16a34a' }}>{r.avg > 0 ? Math.floor(60 / r.avg) : '—'}</td>
                           <td className="num mono" style={{ fontWeight: 700, color: effColor(r.eff) }}>{r.eff != null ? r.eff + '%' : '—'}</td>
                         </tr>
