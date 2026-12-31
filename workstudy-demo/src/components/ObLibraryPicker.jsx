@@ -64,14 +64,15 @@ export default function ObLibraryPicker({ onAdd, existing = [] }) {
   const resultsTable = items.length ? (
     <div className="table-wrap mt-s" style={{ border: '1px solid var(--line)', maxHeight: 340 }}>
       <table>
-        <thead><tr><th>Process</th>{globalMode ? <th>Section</th> : null}<th>Machine</th><th className="num">SMV</th><th></th></tr></thead>
+        <thead><tr><th>Process</th>{globalMode ? <th>Category · Type · Fabric · Section</th> : null}<th>Machine</th><th className="num">SMV</th><th></th></tr></thead>
         <tbody>
           {items.map(it => {
             const dup = added.has(it.process_name)
+            const ctx = [it.category, it.product_type, it.fabric_type, it.section].filter(Boolean).join(' · ')
             return (
               <tr key={it.id}>
                 <td style={{ whiteSpace: 'nowrap' }}>{it.process_name}</td>
-                {globalMode ? <td><span className="muted" style={{ fontSize: 11.5 }}>{it.section || '—'}</span></td> : null}
+                {globalMode ? <td><span className="muted" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>{ctx || '—'}</span></td> : null}
                 <td>{it.machine_type ? <Badge tone="blue">{it.machine_type}</Badge> : '—'}</td>
                 <td className="num mono">{it.smv != null ? Number(it.smv).toFixed(2) : '—'}</td>
                 <td className="right">
