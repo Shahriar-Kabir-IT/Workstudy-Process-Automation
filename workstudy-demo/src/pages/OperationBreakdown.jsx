@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../store.jsx'
 import { ProgressRail } from '../components/Shell.jsx'
@@ -23,6 +23,20 @@ export const SPECIAL_OPS = [
   { name: 'Grommet Attach', machine: 'GROMMET', rate: 0.10 },
   { name: 'Reinforcement', machine: 'SNLS', rate: 0.05 },
 ]
+
+// Editable per-operation remarks. Holds local text and saves on blur — avoids a
+// server write (and focus loss) on every keystroke.
+function RemarksCell({ sl, value, editable, onSave }) {
+  const [v, setV] = useState(value || '')
+  useEffect(() => { setV(value || '') }, [value])
+  if (!editable) return <span className="muted" style={{ fontSize: 11.5 }}>{value || '—'}</span>
+  return (
+    <input className="inp" value={v} placeholder="—"
+      onChange={e => setV(e.target.value)}
+      onBlur={() => { if (v !== (value || '')) onSave(sl, v) }}
+      style={{ width: 150, height: 28, padding: '2px 6px', fontSize: 12 }} />
+  )
+}
 
 export default function OperationBreakdown({ style }) {
   const nav = useNavigate()
@@ -53,6 +67,7 @@ export default function OperationBreakdown({ style }) {
   }
   const removeOp = (sl) => updateStyle(style.id, { ops: ops.filter(o => o.sl !== sl).map((o, i) => ({ ...o, sl: i + 1 })) })
   const setAml = (sl, v) => updateStyle(style.id, { ops: ops.map(o => o.sl === sl ? { ...o, aml: Math.max(0, Number(v) || 0) } : o) })
+  const setRemarks = (sl, v) => updateStyle(style.id, { ops: ops.map(o => o.sl === sl ? { ...o, remarks: v } : o) })
   const moveOp = (sl, dir) => {
     const i = ops.findIndex(o => o.sl === sl); const j = i + dir
     if (i < 0 || j < 0 || j >= ops.length) return
@@ -102,6 +117,7 @@ export default function OperationBreakdown({ style }) {
   const createNewOB = () => updateStyle(style.id, { obApproved: false, approvedBy: null, obVersion: (style.obVersion || 1) + 1, step: 3, status: 'Operation Breakdown', layoutVerified: false, changeRequest: null, obRejected: null })
 
   const ob = ops.length ? computeOB(ops, style.manpower) : null
+  const remarksBySl = Object.fromEntries(ops.map(o => [o.sl, o.remarks || '']))
   const locked = !!style.obApproved
 
   return (
@@ -205,7 +221,7 @@ export default function OperationBreakdown({ style }) {
           <div className="card-head"><h3>Operations ({ob.rows.length})</h3>{!locked && canPrepare ? <span className="hint">⠿ drag a row to reorder</span> : null}</div>
           <div className="table-wrap" style={{ border: 'none', borderRadius: 0, maxHeight: 440 }}>
             <table>
-              <thead><tr><th>#</th><th>Process</th><th>Section</th><th>Machine</th><th className="num">SMV</th><th className="num">TML</th><th className="num">AML</th><th className="num">Target/hr</th><th></th></tr></thead>
+              <thead><tr><th>#</th><th>Process</th><th>Section</th><th>Machine</th><th className="num">SMV</th><th className="num">TML</th><th className="num">AML</th><th className="num">Target/hr</th><th>Remarks</th><th></th></tr></thead>
               <tbody>
                 {ob.rows.map(r => (
                   <tr key={r.sl} draggable={!locked && canPrepare}
@@ -225,6 +241,7 @@ export default function OperationBreakdown({ style }) {
                       ? <span className="mono">{r.aml}</span>
                       : <input className="inp" type="number" step="0.5" min="0" value={r.aml} onChange={e => setAml(r.sl, e.target.value)} style={{ width: 58, height: 28, textAlign: 'right', padding: '2px 4px' }} />}</td>
                     <td className="num mono" style={{ color: '#16a34a', fontWeight: 600 }}>{r.target}</td>
+                    <td><RemarksCell sl={r.sl} value={remarksBySl[r.sl]} editable={!locked && canPrepare} onSave={setRemarks} /></td>
                     <td className="right" style={{ whiteSpace: 'nowrap' }}>{locked || !canPrepare ? null : <>
                       <span title="Drag the row to reorder" style={{ cursor: 'grab', color: '#94a3b8', fontSize: 15, marginRight: 8, userSelect: 'none' }}>⠿</span>
                       <button className="btn sm" onClick={() => removeOp(r.sl)} title="Remove">×</button>
@@ -238,7 +255,7 @@ export default function OperationBreakdown({ style }) {
                   <td className="num mono" style={{ color: '#14303f' }}>{ob.totalSMV.toFixed(2)}</td>
                   <td></td>
                   <td className="num mono" title="Total Manpower = Σ AML">{ob.rows.reduce((s, r) => s + (Number(r.aml) || 0), 0)}</td>
-                  <td></td><td></td>
+                  <td></td><td></td><td></td>
                 </tr>
               </tfoot>
             </table>
